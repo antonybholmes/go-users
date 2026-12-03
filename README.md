@@ -1,2 +1,1 @@
-# go-beds
 # go-users
