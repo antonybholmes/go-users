@@ -12,7 +12,7 @@ import (
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/antonybholmes/go-sys/log"
 
-	"github.com/antonybholmes/go-web/middleware/csrf"
+	"github.com/antonybholmes/go-web/middleware"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -75,14 +75,14 @@ func NewOIDCVerifier(ctx context.Context,
 	cfg, err := fetchOIDCConfig(ctx, oidcConfigURL)
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("failed to fetch OIDC config: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("failed to fetch OIDC config: %v", err))
 	}
 
 	// Create Keyfunc with background refresh
 	kf, err := keyfunc.NewDefaultCtx(ctx, []string{cfg.JWKSURI})
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("failed to create JWKS keyfunc: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("failed to create JWKS keyfunc: %v", err))
 	}
 
 	return &OIDCVerifier{
@@ -106,17 +106,17 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 	)
 
 	if !jwtToken.Valid {
-		return nil, csrf.NewTokenError("invalid token")
+		return nil, middleware.NewTokenError("invalid token")
 	}
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("signature/parse error: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("signature/parse error: %v", err))
 	}
 
 	issuer, err := claims.GetIssuer()
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("invalid issuer claim: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("invalid issuer claim: %v", err))
 	}
 
 	issuer = strings.TrimRight(issuer, "/")
@@ -124,37 +124,37 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 	audience, err := claims.GetAudience()
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("invalid audience claim: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("invalid audience claim: %v", err))
 	}
 
 	expiresAt, err := claims.GetExpirationTime()
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("invalid exp claim: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("invalid exp claim: %v", err))
 	}
 
 	issuedAt, err := claims.GetIssuedAt()
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("invalid iat claim: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("invalid iat claim: %v", err))
 	}
 
 	notBefore, err := claims.GetNotBefore()
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("invalid nbf claim: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("invalid nbf claim: %v", err))
 	}
 
 	email, err := getStringClaim(claims, v.EmailClaim)
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("invalid email claim: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("invalid email claim: %v", err))
 	}
 
 	name, err := getStringClaim(claims, v.NameClaim)
 
 	if err != nil {
-		return nil, csrf.NewTokenError(fmt.Sprintf("invalid name claim: %v", err))
+		return nil, middleware.NewTokenError(fmt.Sprintf("invalid name claim: %v", err))
 	}
 
 	picture, ok := claims["picture"].(string)
@@ -186,7 +186,7 @@ func (v *OIDCVerifier) verifyClaims(oidcClaims *OIDCClaims) (*OIDCClaims, error)
 	log.Debug().Msgf("Verifying token issuer: expected=%s, got=%s", v.Issuer, oidcClaims.Issuer)
 
 	if oidcClaims.Issuer != v.Issuer {
-		return nil, csrf.NewTokenError("invalid issuer")
+		return nil, middleware.NewTokenError("invalid issuer")
 	}
 
 	// audience match also including stripping trailing slashes
@@ -205,25 +205,25 @@ func (v *OIDCVerifier) verifyClaims(oidcClaims *OIDCClaims) (*OIDCClaims, error)
 		}
 
 		if !found {
-			return nil, csrf.NewTokenError("invalid audience")
+			return nil, middleware.NewTokenError("invalid audience")
 		}
 	}
 
 	if oidcClaims.Email == "" {
-		return nil, csrf.NewTokenError("missing email claim")
+		return nil, middleware.NewTokenError("missing email claim")
 	}
 
 	if oidcClaims.Name == "" {
-		return nil, csrf.NewTokenError("missing name claim")
+		return nil, middleware.NewTokenError("missing name claim")
 	}
 
 	// expiry match
 	if oidcClaims.ExpiresAt == nil {
-		return nil, csrf.NewTokenError("missing exp claim")
+		return nil, middleware.NewTokenError("missing exp claim")
 	}
 
 	if time.Now().UTC().After(oidcClaims.ExpiresAt.Time) {
-		return nil, csrf.NewTokenError("token expired")
+		return nil, middleware.NewTokenError("token expired")
 	}
 
 	return oidcClaims, nil
@@ -258,7 +258,7 @@ func fetchOIDCConfig(ctx context.Context, url string) (*OIDCConfig, error) {
 
 	// Make sure the JWKS URI exists
 	if cfg.JWKSURI == "" {
-		return nil, csrf.NewTokenError("jwks_uri not found in OIDC configuration")
+		return nil, middleware.NewTokenError("jwks_uri not found in OIDC configuration")
 	}
 
 	//log.Debug().Msgf("Fetched JWKS URI: %s", cfg.JWKSURI)

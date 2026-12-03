@@ -10,7 +10,7 @@ import (
 	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web/auth"
-	"github.com/antonybholmes/go-web/middleware/csrf"
+	"github.com/antonybholmes/go-web/middleware"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -113,14 +113,14 @@ func ParseToken(c *gin.Context) (string, error) {
 	authHeader := c.GetHeader("Authorization")
 
 	if authHeader == "" {
-		return "", csrf.NewTokenError("authorization header missing")
+		return "", middleware.NewTokenError("authorization header missing")
 	}
 
 	// Split the token (format: "Bearer <token>")
 	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 
 	if tokenString == authHeader {
-		return "", csrf.NewTokenError("malformed token")
+		return "", middleware.NewTokenError("malformed token")
 	}
 
 	return tokenString, nil

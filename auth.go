@@ -1,7 +1,6 @@
 package users
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/antonybholmes/go-web"
@@ -25,10 +24,10 @@ var (
 	ErrInvalidSession              = NewAccountError("invalid session")
 	ErrInvalidRoles                = NewAccountError("invalid roles")
 	ErrInvalidPermissions          = NewAccountError("invalid permissions")
-	ErrWrongTokenType              = NewAccountError("wrong token type")
-	ErrEmailNotVerified            = NewAccountError("email not verified")
-	ErrInvalidUsername             = NewAccountError("invalid username")
-	ErrCreatingSession             = NewAccountError("error creating session")
+
+	ErrEmailNotVerified = NewAccountError("email not verified")
+	ErrInvalidUsername  = NewAccountError("invalid username")
+	ErrCreatingSession  = NewAccountError("error creating session")
 )
 
 func (e *AccountError) Error() string {
@@ -65,12 +64,4 @@ func PasswordsDoNotMatchReq(c *gin.Context) {
 
 func NotAdminResp(c *gin.Context) {
 	web.ForbiddenResp(c, ErrUserIsNotAdmin)
-}
-
-func WrongTokenTypeReq(c *gin.Context) {
-	web.ForbiddenResp(c, ErrWrongTokenType)
-}
-
-func TokenErrorResp(c *gin.Context) {
-	web.ForbiddenResp(c, errors.New("token not generated"))
 }

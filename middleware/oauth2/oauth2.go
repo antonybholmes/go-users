@@ -7,14 +7,13 @@ import (
 	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
-	"github.com/antonybholmes/go-web/middleware/csrf"
 	"github.com/gin-gonic/gin"
 )
 
 var (
-	ErrInvalidAuth0Token    = csrf.NewTokenError("invalid auth0 token")
-	ErrInvalidClerkToken    = csrf.NewTokenError("invalid clerk token")
-	ErrInvalidSupabaseToken = csrf.NewTokenError("invalid supabase token")
+	ErrInvalidAuth0Token    = middleware.NewTokenError("invalid auth0 token")
+	ErrInvalidClerkToken    = middleware.NewTokenError("invalid clerk token")
+	ErrInvalidSupabaseToken = middleware.NewTokenError("invalid supabase token")
 )
 
 func JwtAuth0Middleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
