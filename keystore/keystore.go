@@ -6,20 +6,20 @@ import (
 	"time"
 
 	"github.com/antonybholmes/go-sys"
-	"github.com/antonybholmes/go-web/auth/userdb"
+	"github.com/antonybholmes/go-users"
 )
 
 type (
 	PublicKeyCacheItem struct {
-		Keys      []ed25519.PublicKey
 		ExpiresAt time.Time
+		Keys      []ed25519.PublicKey
 	}
 
 	PublicKeyCache struct {
-		mu     sync.RWMutex
-		items  map[string]PublicKeyCacheItem // userID -> keys
+		userdb users.UserDB
+		items  map[string]PublicKeyCacheItem
 		ttl    time.Duration
-		userdb userdb.UserDB
+		mu     sync.RWMutex
 	}
 )
 
@@ -30,7 +30,7 @@ const DefaultTTL = 10 * time.Minute
 // 	ttl:   DefaultTTL,
 // }
 
-func NewKeyStore(userdb userdb.UserDB) *PublicKeyCache {
+func NewKeyStore(userdb users.UserDB) *PublicKeyCache {
 	return &PublicKeyCache{
 		mu:     sync.RWMutex{},
 		items:  make(map[string]PublicKeyCacheItem),

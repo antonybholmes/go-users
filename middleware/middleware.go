@@ -7,8 +7,10 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web"
-	"github.com/antonybholmes/go-web/auth"
+
+	webmiddleware "github.com/antonybholmes/go-web/middleware"
 	"github.com/gin-contrib/sessions"
 
 	"github.com/antonybholmes/go-sys/log"
@@ -22,7 +24,7 @@ type (
 	}
 
 	UserJWTParser struct {
-		claimsParser JwtClaimsParser
+		claimsParser webmiddleware.JwtClaimsParser
 	}
 )
 
@@ -125,7 +127,7 @@ func SessionIsValidMiddleware() gin.HandlerFunc {
 		sessData, err := ReadSessionInfo(c, session)
 
 		if err != nil {
-			web.UnauthorizedResp(c, auth.ErrInvalidSession)
+			web.UnauthorizedResp(c, users.ErrInvalidSession)
 			return
 		}
 
@@ -204,7 +206,7 @@ func SessionIsValidMiddleware() gin.HandlerFunc {
 // 	return JwtHasPermissionsMiddleware("rdf:view")
 // }
 
-func GetUser(c *gin.Context) (*auth.AuthUser, error) {
+func GetUser(c *gin.Context) (*users.AuthUser, error) {
 
 	v, exists := c.Get("user")
 
@@ -212,7 +214,7 @@ func GetUser(c *gin.Context) (*auth.AuthUser, error) {
 		return nil, errors.New("no user in context")
 	}
 
-	user := v.(*auth.AuthUser)
+	user := v.(*users.AuthUser)
 
 	return user, nil
 }

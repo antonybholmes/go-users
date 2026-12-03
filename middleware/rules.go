@@ -4,9 +4,10 @@ import (
 	"fmt"
 
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-users/middleware/access"
+	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
-	"github.com/antonybholmes/go-web/access"
-	"github.com/antonybholmes/go-web/auth/token"
+
 	"github.com/gin-gonic/gin"
 )
 

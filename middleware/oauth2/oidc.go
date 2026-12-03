@@ -3,9 +3,11 @@ package oauth2
 import (
 	"fmt"
 
+	"github.com/antonybholmes/go-users/oauth2"
+	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
-	"github.com/antonybholmes/go-web/auth/oauth2"
-	"github.com/antonybholmes/go-web/auth/token"
+	"github.com/antonybholmes/go-web/middleware/csrf"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -15,7 +17,7 @@ func JwtOIDCMiddleware(verifier *oauth2.OIDCVerifier) gin.HandlerFunc {
 		tokenString, err := token.ParseToken(c)
 
 		if err != nil {
-			web.UnauthorizedResp(c, token.NewTokenError(fmt.Sprintf("token is not valid: %s", err.Error())))
+			web.UnauthorizedResp(c, csrf.NewTokenError(fmt.Sprintf("token is not valid: %s", err.Error())))
 			return
 		}
 
@@ -23,7 +25,7 @@ func JwtOIDCMiddleware(verifier *oauth2.OIDCVerifier) gin.HandlerFunc {
 		claims, err := verifier.Verify(tokenString)
 
 		if err != nil {
-			web.UnauthorizedResp(c, token.NewTokenError(fmt.Sprintf("could not verify token, %s", err.Error())))
+			web.UnauthorizedResp(c, csrf.NewTokenError(fmt.Sprintf("could not verify token, %s", err.Error())))
 			return
 		}
 

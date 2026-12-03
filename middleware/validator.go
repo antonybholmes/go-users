@@ -8,8 +8,9 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
-	"github.com/antonybholmes/go-web/auth/token"
+	"github.com/antonybholmes/go-web/middleware/csrf"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -281,7 +282,7 @@ func (v *Validator) CheckIsValidRefreshToken() *Validator {
 	}
 
 	if v.Claims.Type != token.TokenTypeRefresh {
-		v.Err = token.NewTokenError("no refresh token")
+		v.Err = csrf.NewTokenError("no refresh token")
 	}
 
 	return v
@@ -296,7 +297,7 @@ func (v *Validator) CheckIsValidAccessToken() *Validator {
 	}
 
 	if v.Claims.Type != token.TokenTypeAccess {
-		v.Err = token.NewTokenError("no access token")
+		v.Err = csrf.NewTokenError("no access token")
 	}
 
 	return v

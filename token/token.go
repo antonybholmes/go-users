@@ -27,24 +27,21 @@ type (
 	TokenRequest struct {
 		ClientID     string           `json:"client_id"     form:"client_id"`
 		ClientSecret string           `json:"client_secret" form:"client_secret"`
-		Audience     jwt.ClaimStrings `json:"audience"      form:"audience"`
 		Type         string           `json:"type"          form:"type"`
 		GrantType    string           `json:"grant_type"    form:"grant_type"`
+		Audience     jwt.ClaimStrings `json:"audience"      form:"audience"`
 	}
 
 	AuthUserJwtClaims struct {
 		jwt.RegisteredClaims
-		//UserId          string   `json:"id"` // the publicId of the user
-		Email           string   `json:"email,omitempty"`
-		Data            string   `json:"data,omitempty"`
-		OneTimePasscode string   `json:"otp,omitempty"`
-		Scope           []string `json:"scope,omitempty"`
-		//Roles           []string    `json:"roles,omitempty"`
-		//Roles       []*Role   `json:"roles,omitempty"`
-		Permissions        []string `json:"p,omitempty"`
-		PermissionsVersion int      `json:"pv,omitempty"`
+		Email              string   `json:"email,omitempty"`
+		Data               string   `json:"data,omitempty"`
+		OneTimePasscode    string   `json:"otp,omitempty"`
 		Url                string   `json:"url,omitempty"`
 		Type               string   `json:"t"`
+		Scope              []string `json:"scope,omitempty"`
+		Permissions        []string `json:"p,omitempty"`
+		PermissionsVersion int      `json:"pv,omitempty"`
 	}
 
 	Auth0TokenClaims struct {
@@ -273,7 +270,7 @@ func (tc *TokenCreator) MakeResetPasswordToken(c *gin.Context, user *users.AuthU
 		// include first name to personalize reset
 		Data:             user.Name,
 		Type:             TokenTypeResetPassword,
-		OneTimePasscode:  auth.CreateOTP(user),
+		OneTimePasscode:  users.CreateOTP(user),
 		RegisteredClaims: makeDefaultClaimsWithTTL(user.Id, audience, tc.otpTokenTTL)}
 
 	return tc.tokenSigner.Sign(claims)

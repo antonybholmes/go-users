@@ -4,15 +4,17 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
-	"github.com/antonybholmes/go-web/auth"
-	"github.com/antonybholmes/go-web/auth/token"
+	webmiddleware "github.com/antonybholmes/go-web/middleware"
+
 	"github.com/gin-gonic/gin"
 )
 
 // Uses the a generic claims parser to parse the JWT
 // stored in the bearer header specifically for AuthUserJwtClaims
-func NewUserJWTParser(claimsParser JwtClaimsParser) *UserJWTParser {
+func NewUserJWTParser(claimsParser webmiddleware.JwtClaimsParser) *UserJWTParser {
 	return &UserJWTParser{claimsParser: claimsParser}
 }
 
@@ -157,8 +159,8 @@ func JwtIsAdminMiddleware() gin.HandlerFunc {
 			// 	return
 			// }
 
-			if !auth.HasAdminPermission(claims.Permissions) {
-				web.ForbiddenResp(c, auth.ErrUserIsNotAdmin)
+			if !users.HasAdminPermission(claims.Permissions) {
+				web.ForbiddenResp(c, users.ErrUserIsNotAdmin)
 
 				return
 			}
@@ -172,13 +174,13 @@ func JwtCanSigninMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *token.AuthUserJwtClaims) {
 
-			// if !auth.HasWebLoginInRole(claims.Roles) {
-			// 	web.ForbiddenResp(c, auth.ErrUserCannotLogin)
+			// if !users.HasWebLoginInRole(claims.Roles) {
+			// 	web.ForbiddenResp(c, users.ErrUserCannotLogin)
 			// 	return
 			// }
 
-			if !auth.HasWebLoginPermission(claims.Permissions) {
-				web.ForbiddenResp(c, auth.ErrUserCannotLogin)
+			if !users.HasWebLoginPermission(claims.Permissions) {
+				web.ForbiddenResp(c, users.ErrUserCannotLogin)
 				return
 			}
 
@@ -234,9 +236,9 @@ func JwtUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, isAdmin 
 	}
 
 	if len(user.Permissions) == 0 {
-		web.ForbiddenResp(c, auth.ErrInvalidPermissions)
+		web.ForbiddenResp(c, users.ErrInvalidPermissions)
 		return
 	}
 
-	r(c, auth.HasAdminPermission(user.Permissions), user)
+	r(c, users.HasAdminPermission(user.Permissions), user)
 }

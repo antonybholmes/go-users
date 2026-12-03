@@ -8,10 +8,10 @@ import (
 	"io"
 	"time"
 
+	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web"
 
-	"github.com/antonybholmes/go-web/auth"
-	"github.com/antonybholmes/go-web/auth/keystore"
+	"github.com/antonybholmes/go-users/keystore"
 	"github.com/gin-gonic/gin"
 )
 
@@ -93,7 +93,7 @@ func (m *SignatureMiddleware) Ed25519SignatureMiddleware() gin.HandlerFunc {
 		// Get all valid keys for user
 		keys, err := m.keyStore.GetUserPublicKeysCached(userID, false)
 		if err != nil {
-			web.UnauthorizedResp(c, auth.NewAccountError("user not found"))
+			web.UnauthorizedResp(c, users.NewAccountError("user not found"))
 			return
 		}
 

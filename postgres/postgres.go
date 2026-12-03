@@ -10,8 +10,7 @@ import (
 	"uuid"
 
 	"github.com/antonybholmes/go-sys"
-	"github.com/antonybholmes/go-web/auth"
-	"github.com/antonybholmes/go-web/auth/userdb"
+	"github.com/antonybholmes/go-users"
 
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/jackc/pgx/v5"
@@ -264,7 +263,7 @@ func (pgdb *PostgresUserDB) NumUsers() (int, error) {
 	return n, nil
 }
 
-func (pgdb *PostgresUserDB) Users(records int, offset int) ([]*auth.AuthUser, error) {
+func (pgdb *PostgresUserDB) Users(records int, offset int) ([]*users.AuthUser, error) {
 	log.Debug().Msgf("users %d %d %s", records, offset, UsersSql)
 
 	tx, err := pgdb.db.BeginTx(pgdb.ctx, pgx.TxOptions{
@@ -285,7 +284,7 @@ func (pgdb *PostgresUserDB) Users(records int, offset int) ([]*auth.AuthUser, er
 
 	defer rows.Close()
 
-	authUsers := make([]*auth.AuthUser, 0, records)
+	authUsers := make([]*users.AuthUser, 0, records)
 
 	//var createdAt time.Duration
 	//var updatedAt time.Duration
@@ -293,8 +292,8 @@ func (pgdb *PostgresUserDB) Users(records int, offset int) ([]*auth.AuthUser, er
 
 	for rows.Next() {
 		// need to initialize slices here to avoid nil
-		authUser := auth.AuthUser{
-			Groups:  make([]*auth.RBACGroup, 0, 5),
+		authUser := users.AuthUser{
+			Groups:  make([]*users.RBACGroup, 0, 5),
 			ApiKeys: make([]string, 0, 5),
 		}
 
@@ -358,8 +357,8 @@ func (pgdb *PostgresUserDB) DeleteUser(id string) error {
 	// 	return err
 	// }
 
-	if auth.UserHasAdminRole(authUser) {
-		return auth.NewAccountError("cannot delete admin account")
+	if users.UserHasAdminRole(authUser) {
+		return users.NewAccountError("cannot delete admin account")
 	}
 
 	_, err = pgdb.db.Exec(pgdb.ctx, DeleteUserSql, pgx.NamedArgs{"id": id})
@@ -371,12 +370,12 @@ func (pgdb *PostgresUserDB) DeleteUser(id string) error {
 	return nil
 }
 
-func (pgdb *PostgresUserDB) FindUserByEmail(email *mail.Address) (*auth.AuthUser, error) {
+func (pgdb *PostgresUserDB) FindUserByEmail(email *mail.Address) (*users.AuthUser, error) {
 	//log.Debug().Msgf("find email user %s %v", FindUserByEmailSql, email.Address)
 	return pgdb.findUser(email.Address, FindUserByEmailSql, pgx.NamedArgs{"email": email.Address})
 }
 
-func (pgdb *PostgresUserDB) FindUserByUsername(username string) (*auth.AuthUser, error) {
+func (pgdb *PostgresUserDB) FindUserByUsername(username string) (*users.AuthUser, error) {
 
 	if strings.Contains(username, "@") {
 		email, err := mail.ParseAddress(username)
@@ -388,7 +387,7 @@ func (pgdb *PostgresUserDB) FindUserByUsername(username string) (*auth.AuthUser,
 		return pgdb.FindUserByEmail(email)
 	}
 
-	err := userdb.CheckUsername(username)
+	err := users.CheckUsername(username)
 
 	if err != nil {
 		return nil, err
@@ -399,7 +398,7 @@ func (pgdb *PostgresUserDB) FindUserByUsername(username string) (*auth.AuthUser,
 		pgx.NamedArgs{"username": username})
 }
 
-func (pgdb *PostgresUserDB) FindUserById(id string) (*auth.AuthUser, error) {
+func (pgdb *PostgresUserDB) FindUserById(id string) (*users.AuthUser, error) {
 
 	return pgdb.findUser(id, FindUserByIdSql, pgx.NamedArgs{"id": id})
 }
@@ -411,7 +410,7 @@ func (pgdb *PostgresUserDB) FindUserById(id string) (*auth.AuthUser, error) {
 // Helper function used by various FindUser methods. Converts a db row to an AuthUser
 func (pgdb *PostgresUserDB) findUser(id string,
 	sql string,
-	sqlParams pgx.NamedArgs) (*auth.AuthUser, error) {
+	sqlParams pgx.NamedArgs) (*users.AuthUser, error) {
 
 	tx, err := pgdb.db.BeginTx(pgdb.ctx,
 		pgx.TxOptions{
@@ -426,7 +425,7 @@ func (pgdb *PostgresUserDB) findUser(id string,
 
 	row := tx.QueryRow(pgdb.ctx, sql, sqlParams)
 
-	var authUser auth.AuthUser
+	var authUser users.AuthUser
 	//var updatedAt int64
 
 	err = row.Scan(&authUser.Id,
@@ -441,7 +440,7 @@ func (pgdb *PostgresUserDB) findUser(id string,
 		&authUser.UpdatedAt)
 
 	if err != nil {
-		return nil, auth.NewUserNotFoundError(id)
+		return nil, users.NewUserNotFoundError(id)
 	}
 
 	//authUser.UpdatedAt = time.Duration(updatedAt)
@@ -474,10 +473,10 @@ func (pgdb *PostgresUserDB) findUser(id string,
 	return &authUser, nil
 }
 
-func (pgdb *PostgresUserDB) FindUserByApiKey(key string) (*auth.AuthUser, error) {
+func (pgdb *PostgresUserDB) FindUserByApiKey(key string) (*users.AuthUser, error) {
 
 	if !sys.IsValidUUID(key) {
-		return nil, auth.NewAccountError("api key is not in valid format")
+		return nil, users.NewAccountError("api key is not in valid format")
 	}
 
 	var id string
@@ -494,7 +493,7 @@ func (pgdb *PostgresUserDB) FindUserByApiKey(key string) (*auth.AuthUser, error)
 	return pgdb.FindUserById(userId)
 }
 
-func (pgdb *PostgresUserDB) addGroupsToUser(tx pgx.Tx, authUser *auth.AuthUser) error {
+func (pgdb *PostgresUserDB) addGroupsToUser(tx pgx.Tx, authUser *users.AuthUser) error {
 
 	groups, err := pgdb.userGroups(tx, authUser)
 
@@ -509,20 +508,20 @@ func (pgdb *PostgresUserDB) addGroupsToUser(tx pgx.Tx, authUser *auth.AuthUser) 
 	return nil
 }
 
-func (pgdb *PostgresUserDB) addAuthProvidersToUser(tx pgx.Tx, user *auth.AuthUser) error {
+func (pgdb *PostgresUserDB) addAuthProvidersToUser(tx pgx.Tx, user *users.AuthUser) error {
 
 	rows, err := tx.Query(pgdb.ctx, UserAuthProvidersSql, pgx.NamedArgs{"id": user.Id})
 
 	if err != nil {
-		return auth.NewAccountError("user auth providers not found: " + err.Error())
+		return users.NewAccountError("user auth providers not found: " + err.Error())
 	}
 
 	defer rows.Close()
 
-	user.AuthProviders = make([]*auth.AuthProvider, 0, 10)
+	user.AuthProviders = make([]*users.AuthProvider, 0, 10)
 
 	for rows.Next() {
-		var provider auth.AuthProvider
+		var provider users.AuthProvider
 
 		err := rows.Scan(
 			&provider.Id,
@@ -558,7 +557,7 @@ func (pgdb *PostgresUserDB) addAuthProvidersToUser(tx pgx.Tx, user *auth.AuthUse
 
 // }
 
-func (pgdb *PostgresUserDB) addApiKeysToUser(tx pgx.Tx, user *auth.AuthUser) error {
+func (pgdb *PostgresUserDB) addApiKeysToUser(tx pgx.Tx, user *users.AuthUser) error {
 
 	rows, err := tx.Query(pgdb.ctx, UserApiKeysSql, pgx.NamedArgs{"id": user.Id})
 
@@ -586,7 +585,7 @@ func (pgdb *PostgresUserDB) addApiKeysToUser(tx pgx.Tx, user *auth.AuthUser) err
 	return nil
 }
 
-func (pgdb *PostgresUserDB) addPublicKeysToUser(tx pgx.Tx, user *auth.AuthUser) error {
+func (pgdb *PostgresUserDB) addPublicKeysToUser(tx pgx.Tx, user *users.AuthUser) error {
 
 	rows, err := tx.Query(pgdb.ctx, UserPublicKeysSql, pgx.NamedArgs{"id": user.Id})
 
@@ -596,10 +595,10 @@ func (pgdb *PostgresUserDB) addPublicKeysToUser(tx pgx.Tx, user *auth.AuthUser) 
 
 	defer rows.Close()
 
-	user.PublicKeys = make([]*auth.PublicKey, 0, 10)
+	user.PublicKeys = make([]*users.PublicKey, 0, 10)
 
 	for rows.Next() {
-		var key auth.PublicKey
+		var key users.PublicKey
 		err := rows.Scan(&key.Id, &key.Name, &key.Key)
 
 		if err != nil {
@@ -612,7 +611,7 @@ func (pgdb *PostgresUserDB) addPublicKeysToUser(tx pgx.Tx, user *auth.AuthUser) 
 	return nil
 }
 
-func (pgdb *PostgresUserDB) userGroups(tx pgx.Tx, user *auth.AuthUser) ([]*auth.RBACGroup, error) {
+func (pgdb *PostgresUserDB) userGroups(tx pgx.Tx, user *users.AuthUser) ([]*users.RBACGroup, error) {
 
 	log.Debug().Msgf("getting user groups for %s", user.Id)
 
@@ -624,11 +623,11 @@ func (pgdb *PostgresUserDB) userGroups(tx pgx.Tx, user *auth.AuthUser) ([]*auth.
 
 	defer rows.Close()
 
-	groups := make([]*auth.RBACGroup, 0, 10)
+	groups := make([]*users.RBACGroup, 0, 10)
 
-	var currentGroup *auth.RBACGroup = nil
-	var currentRole *auth.RBACRole = nil
-	var currentPermission *auth.RBACEntity = nil
+	var currentGroup *users.RBACGroup = nil
+	var currentRole *users.RBACRole = nil
+	var currentPermission *users.RBACEntity = nil
 
 	var groupId string
 	var group string
@@ -657,23 +656,23 @@ func (pgdb *PostgresUserDB) userGroups(tx pgx.Tx, user *auth.AuthUser) ([]*auth.
 		}
 
 		if currentGroup == nil || currentGroup.Name != group {
-			currentGroup = &auth.RBACGroup{}
+			currentGroup = &users.RBACGroup{}
 			currentGroup.Id = groupId
 			currentGroup.Name = group
-			currentGroup.Roles = make([]*auth.RBACRole, 0, 10)
+			currentGroup.Roles = make([]*users.RBACRole, 0, 10)
 			groups = append(groups, currentGroup)
 		}
 
 		if currentRole == nil || currentRole.Name != role {
-			currentRole = &auth.RBACRole{}
+			currentRole = &users.RBACRole{}
 			currentRole.Id = roleId
 			currentRole.Name = role
-			currentRole.Permissions = make([]*auth.RBACEntity, 0, 10)
+			currentRole.Permissions = make([]*users.RBACEntity, 0, 10)
 
 			currentGroup.Roles = append(currentGroup.Roles, currentRole)
 		}
 
-		currentPermission = &auth.RBACEntity{}
+		currentPermission = &users.RBACEntity{}
 		currentPermission.Id = permissionId
 		currentPermission.Name = permission
 
@@ -719,7 +718,7 @@ func (pgdb *PostgresUserDB) userGroups(tx pgx.Tx, user *auth.AuthUser) ([]*auth.
 // 	return pgdb.db.QueryRow(pgdb.ctx,query, args...)
 // }
 
-func (pgdb *PostgresUserDB) Groups() ([]*auth.RBACGroup, error) {
+func (pgdb *PostgresUserDB) Groups() ([]*users.RBACGroup, error) {
 
 	rows, err := pgdb.db.Query(pgdb.ctx, GroupsSql)
 
@@ -729,10 +728,10 @@ func (pgdb *PostgresUserDB) Groups() ([]*auth.RBACGroup, error) {
 
 	defer rows.Close()
 
-	var groups []*auth.RBACGroup
+	var groups []*users.RBACGroup
 
 	for rows.Next() {
-		var group auth.RBACGroup
+		var group users.RBACGroup
 		err := rows.Scan(&group.Id,
 			&group.Name,
 			&group.Description)
@@ -747,7 +746,7 @@ func (pgdb *PostgresUserDB) Groups() ([]*auth.RBACGroup, error) {
 	return groups, nil
 }
 
-func (pgdb *PostgresUserDB) Roles() ([]*auth.RBACRole, error) {
+func (pgdb *PostgresUserDB) Roles() ([]*users.RBACRole, error) {
 
 	rows, err := pgdb.db.Query(pgdb.ctx, RolesSql)
 
@@ -757,10 +756,10 @@ func (pgdb *PostgresUserDB) Roles() ([]*auth.RBACRole, error) {
 
 	defer rows.Close()
 
-	var roles []*auth.RBACRole
+	var roles []*users.RBACRole
 
 	for rows.Next() {
-		var role auth.RBACRole
+		var role users.RBACRole
 		err := rows.Scan(&role.Id,
 			&role.Name,
 			&role.Description)
@@ -775,25 +774,25 @@ func (pgdb *PostgresUserDB) Roles() ([]*auth.RBACRole, error) {
 	return roles, nil
 }
 
-func (pgdb *PostgresUserDB) FindRoleByName(name string) (*auth.RBACRole, error) {
+func (pgdb *PostgresUserDB) FindRoleByName(name string) (*users.RBACRole, error) {
 
-	var role auth.RBACRole
+	var role users.RBACRole
 
 	err := pgdb.db.QueryRow(pgdb.ctx, RoleSql, name).Scan(&role.Id,
 		&role.Name,
 		&role.Description)
 
 	if err != nil {
-		return nil, auth.NewAccountError(name + " role not found")
+		return nil, users.NewAccountError(name + " role not found")
 	}
 
 	return &role, nil
 }
 
 // FindGroupByName finds group by public id or name
-func (pgdb *PostgresUserDB) FindGroupById(id string) (*auth.RBACGroup, error) {
+func (pgdb *PostgresUserDB) FindGroupById(id string) (*users.RBACGroup, error) {
 
-	var group auth.RBACGroup
+	var group users.RBACGroup
 
 	err := pgdb.db.QueryRow(pgdb.ctx, FindGroupByIdSql, pgx.NamedArgs{"id": id}).Scan(&group.Id,
 		&group.Name,
@@ -802,15 +801,15 @@ func (pgdb *PostgresUserDB) FindGroupById(id string) (*auth.RBACGroup, error) {
 	//log.Debug().Msgf("find group %v err %v", group, err)
 
 	if err != nil {
-		return nil, auth.NewAccountError(fmt.Sprintf("%s group not found: %v", id, err))
+		return nil, users.NewAccountError(fmt.Sprintf("%s group not found: %v", id, err))
 	}
 
 	return &group, nil
 }
 
-func (pgdb *PostgresUserDB) FindGroupByName(name string) (*auth.RBACGroup, error) {
+func (pgdb *PostgresUserDB) FindGroupByName(name string) (*users.RBACGroup, error) {
 
-	var group auth.RBACGroup
+	var group users.RBACGroup
 
 	err := pgdb.db.QueryRow(pgdb.ctx, FindGroupByNameSql, pgx.NamedArgs{"name": name}).Scan(&group.Id,
 		&group.Name,
@@ -819,13 +818,13 @@ func (pgdb *PostgresUserDB) FindGroupByName(name string) (*auth.RBACGroup, error
 	//log.Debug().Msgf("find group %v err %v", group, err)
 
 	if err != nil {
-		return nil, auth.NewAccountError(fmt.Sprintf("%s group not found: %v", name, err))
+		return nil, users.NewAccountError(fmt.Sprintf("%s group not found: %v", name, err))
 	}
 
 	return &group, nil
 }
 
-// func (pgdb *PostgresUserDB) Permissions(user *auth.AuthUser) ([]*auth.Permission, error) {
+// func (pgdb *PostgresUserDB) Permissions(user *users.AuthUser) ([]*auth.Permission, error) {
 
 // 	rows, err := pgdb.db.Query(pgdb.ctx, PermissionsSql, user.Id)
 
@@ -838,7 +837,7 @@ func (pgdb *PostgresUserDB) FindGroupByName(name string) (*auth.RBACGroup, error
 // 	permissions := make([]*auth.Permission, 0, 10)
 
 // 	for rows.Next() {
-// 		var permission auth.Permission
+// 		var permission users.Permission
 
 // 		err := rows.Scan(&permission.Id, &permission.PublicId, &permission.Name, &permission.Description)
 
@@ -854,7 +853,7 @@ func (pgdb *PostgresUserDB) FindGroupByName(name string) (*auth.RBACGroup, error
 
 // set that the email is verified by updating the verification timestamp
 // to something other than epoch date
-func (pgdb *PostgresUserDB) SetEmailIsVerified(user *auth.AuthUser) (*time.Time, error) {
+func (pgdb *PostgresUserDB) SetEmailIsVerified(user *users.AuthUser) (*time.Time, error) {
 
 	// use in utc
 	now := time.Now().UTC()
@@ -862,7 +861,7 @@ func (pgdb *PostgresUserDB) SetEmailIsVerified(user *auth.AuthUser) (*time.Time,
 	_, err := pgdb.db.Exec(pgdb.ctx, SetEmailVerifiedSql, pgx.NamedArgs{"id": user.Id, "time": now})
 
 	if err != nil {
-		return nil, auth.NewAccountError("could not verify email address")
+		return nil, users.NewAccountError("could not verify email address")
 	}
 
 	user.EmailVerifiedAt = &now
@@ -876,15 +875,15 @@ func (pgdb *PostgresUserDB) SetEmailIsVerified(user *auth.AuthUser) (*time.Time,
 	return &now, nil
 }
 
-func (pgdb *PostgresUserDB) SetUsername(user *auth.AuthUser, username string, adminMode bool) (string, error) {
+func (pgdb *PostgresUserDB) SetUsername(user *users.AuthUser, username string, adminMode bool) (string, error) {
 	if !adminMode && user.IsLocked {
-		return "", auth.NewAccountError("account is locked and cannot be edited")
+		return "", users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	_, err := pgdb.db.Exec(pgdb.ctx, SetUsernameSql, pgx.NamedArgs{"username": username, "id": user.Id})
 
 	if err != nil {
-		return "", auth.NewAccountError("could not update username")
+		return "", users.NewAccountError("could not update username")
 	}
 
 	user.Username = username
@@ -892,14 +891,14 @@ func (pgdb *PostgresUserDB) SetUsername(user *auth.AuthUser, username string, ad
 	return username, err
 }
 
-func (pgdb *PostgresUserDB) SetPassword(user *auth.AuthUser, password string, adminMode bool) (string, error) {
+func (pgdb *PostgresUserDB) SetPassword(user *users.AuthUser, password string, adminMode bool) (string, error) {
 	if !adminMode && user.IsLocked {
-		return "", auth.NewAccountError("account is locked and cannot be edited")
+		return "", users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	var err error
 
-	err = userdb.CheckPassword(password)
+	err = users.CheckPassword(password)
 
 	if err != nil {
 		return "", err
@@ -908,13 +907,13 @@ func (pgdb *PostgresUserDB) SetPassword(user *auth.AuthUser, password string, ad
 	hash := ""
 
 	if password != "" {
-		hash = auth.HashPassword(password)
+		hash = users.HashPassword(password)
 	}
 
 	_, err = pgdb.db.Exec(pgdb.ctx, SetPasswordSql, pgx.NamedArgs{"password": hash, "id": user.Id})
 
 	if err != nil {
-		return "", auth.NewAccountError("could not update password")
+		return "", users.NewAccountError("could not update password")
 	}
 
 	user.HashedPassword = hash
@@ -977,23 +976,23 @@ func (pgdb *PostgresUserDB) SetPassword(user *auth.AuthUser, password string, ad
 // 	return err
 // }
 
-func (pgdb *PostgresUserDB) SetUserInfo(user *auth.AuthUser,
+func (pgdb *PostgresUserDB) SetUserInfo(user *users.AuthUser,
 	username string,
 	name string,
 	adminMode bool) error {
 
 	if !adminMode {
 		if user.IsLocked {
-			return auth.NewAccountError("account is locked and cannot be edited")
+			return users.NewAccountError("account is locked and cannot be edited")
 		}
 
-		err := userdb.CheckUsername(username)
+		err := users.CheckUsername(username)
 
 		if err != nil {
 			return err
 		}
 
-		err = userdb.CheckName(name)
+		err = users.CheckName(name)
 
 		if err != nil {
 			return err
@@ -1003,7 +1002,7 @@ func (pgdb *PostgresUserDB) SetUserInfo(user *auth.AuthUser,
 	_, err := pgdb.db.Exec(pgdb.ctx, SetInfoSql, pgx.NamedArgs{"username": username, "name": name, "id": user.Id})
 
 	if err != nil {
-		return auth.NewAccountError("could not update user info")
+		return users.NewAccountError("could not update user info")
 	}
 
 	return nil
@@ -1019,39 +1018,39 @@ func (pgdb *PostgresUserDB) SetUserInfo(user *auth.AuthUser,
 // 	return pgdb.SetEmailAddress(publicId, address)
 // }
 
-func (pgdb *PostgresUserDB) SetEmailAddress(user *auth.AuthUser, address *mail.Address, adminMode bool) error {
+func (pgdb *PostgresUserDB) SetEmailAddress(user *users.AuthUser, address *mail.Address, adminMode bool) error {
 
 	if !adminMode && user.IsLocked {
-		return auth.NewAccountError("account is locked and cannot be edited")
+		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	_, err := pgdb.db.Exec(pgdb.ctx, SetEmailSql, pgx.NamedArgs{"email": address.Address, "id": user.Id})
 
 	if err != nil {
-		return auth.NewAccountError("could not update email address")
+		return users.NewAccountError("could not update email address")
 	}
 
 	return nil
 }
 
-func (pgdb *PostgresUserDB) SetPictureUrl(user *auth.AuthUser, pictureUrl string, adminMode bool) error {
+func (pgdb *PostgresUserDB) SetPictureUrl(user *users.AuthUser, pictureUrl string, adminMode bool) error {
 
 	if !adminMode && user.IsLocked {
-		return auth.NewAccountError("account is locked and cannot be edited")
+		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	_, err := pgdb.db.Exec(pgdb.ctx, SetPictureUrlSql, pgx.NamedArgs{"picture_url": pictureUrl, "id": user.Id})
 
 	if err != nil {
-		return auth.NewAccountError("could not update picture URL")
+		return users.NewAccountError("could not update picture URL")
 	}
 
 	return nil
 }
 
-func (pgdb *PostgresUserDB) SetUserGroups(user *auth.AuthUser, groups []string, adminMode bool) error {
+func (pgdb *PostgresUserDB) SetUserGroups(user *users.AuthUser, groups []string, adminMode bool) error {
 	if !adminMode && user.IsLocked {
-		return auth.NewAccountError("account is locked and cannot be edited")
+		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	// remove existing roles,
@@ -1071,30 +1070,30 @@ func (pgdb *PostgresUserDB) SetUserGroups(user *auth.AuthUser, groups []string, 
 		err = pgdb.AddUserToGroup(user, g, adminMode)
 
 		if err != nil {
-			return auth.NewAccountError(fmt.Sprintf("could not add user to group %s: %v", group, err))
+			return users.NewAccountError(fmt.Sprintf("could not add user to group %s: %v", group, err))
 		}
 	}
 
 	return nil
 }
 
-func (pgdb *PostgresUserDB) AddUserToGroup(user *auth.AuthUser, group *auth.RBACGroup, adminMode bool) error {
+func (pgdb *PostgresUserDB) AddUserToGroup(user *users.AuthUser, group *users.RBACGroup, adminMode bool) error {
 	if !adminMode && user.IsLocked {
-		return auth.NewAccountError("account is locked and cannot be edited")
+		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	_, err := pgdb.db.Exec(pgdb.ctx, InsertUserGroupSql, pgx.NamedArgs{"user_id": user.Id, "group_id": group.Id})
 
 	if err != nil {
-		return auth.NewAccountError(fmt.Sprintf("could not add user to group: %v", err))
+		return users.NewAccountError(fmt.Sprintf("could not add user to group: %v", err))
 	}
 
 	return nil
 }
 
-func (pgdb *PostgresUserDB) CreateApiKeyForUser(user *auth.AuthUser, adminMode bool) error {
+func (pgdb *PostgresUserDB) CreateApiKeyForUser(user *users.AuthUser, adminMode bool) error {
 	if !adminMode && user.IsLocked {
-		return auth.NewAccountError("account is locked and cannot be edited")
+		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	uuid := uuid.NewV7()
@@ -1114,7 +1113,7 @@ func (pgdb *PostgresUserDB) CreateApiKeyForUser(user *auth.AuthUser, adminMode b
 // 	return err
 // }
 
-func (pgdb *PostgresUserDB) CreateUserFromSignup(user *auth.UserBodyReq) (*auth.AuthUser, error) {
+func (pgdb *PostgresUserDB) CreateUserFromSignup(user *users.UserBodyReq) (*users.AuthUser, error) {
 	email, err := mail.ParseAddress(user.Email)
 
 	if err != nil {
@@ -1137,7 +1136,7 @@ func (pgdb *PostgresUserDB) CreateUserFromSignup(user *auth.UserBodyReq) (*auth.
 func (pgdb *PostgresUserDB) CreateUserFromOAuth2(email *mail.Address,
 	name string,
 	pictureUrl string,
-	authProvider string) (*auth.AuthUser, error) {
+	authProvider string) (*users.AuthUser, error) {
 	//authUser, err := pgdb.FindUserByEmail(email)
 
 	//if err == nil {
@@ -1151,7 +1150,7 @@ func (pgdb *PostgresUserDB) CreateUserFromOAuth2(email *mail.Address,
 
 }
 
-func (pgdb *PostgresUserDB) FindAuthProviderByName(name string) (*auth.AuthProvider, error) {
+func (pgdb *PostgresUserDB) FindAuthProviderByName(name string) (*users.AuthProvider, error) {
 	// run insert every time with on conflict
 	_, err := pgdb.db.Exec(pgdb.ctx, InsertAuthProviderSql, pgx.NamedArgs{"name": name})
 
@@ -1161,7 +1160,7 @@ func (pgdb *PostgresUserDB) FindAuthProviderByName(name string) (*auth.AuthProvi
 
 	row := pgdb.db.QueryRow(pgdb.ctx, FindAuthProviderByNameSql, pgx.NamedArgs{"name": name})
 
-	var authProvider auth.AuthProvider
+	var authProvider users.AuthProvider
 
 	err = row.Scan(&authProvider.Id, &authProvider.Name)
 
@@ -1172,7 +1171,7 @@ func (pgdb *PostgresUserDB) FindAuthProviderByName(name string) (*auth.AuthProvi
 	return &authProvider, nil
 }
 
-func (pgdb *PostgresUserDB) AddUserAuthProvider(user *auth.AuthUser, authProvider *auth.AuthProvider) error {
+func (pgdb *PostgresUserDB) AddUserAuthProvider(user *users.AuthUser, authProvider *users.AuthProvider) error {
 	now := time.Now().UTC()
 
 	_, err := pgdb.db.Exec(pgdb.ctx, InsertUserAuthProviderSql, pgx.NamedArgs{"user_id": user.Id, "auth_provider_id": authProvider.Id})
@@ -1195,8 +1194,8 @@ func (pgdb *PostgresUserDB) CreateOrUpdateUser(email *mail.Address,
 	pictureUrl string,
 	emailIsVerified bool,
 	authProvider string,
-	adminMode bool) (*auth.AuthUser, error) {
-	err := userdb.CheckPassword(password)
+	adminMode bool) (*users.AuthUser, error) {
+	err := users.CheckPassword(password)
 
 	if err != nil {
 		return nil, err
@@ -1241,16 +1240,16 @@ func (pgdb *PostgresUserDB) CreateUser(email *mail.Address,
 	pictureUrl string,
 	emailIsVerified bool,
 	authProvider string,
-	adminMode bool) (*auth.AuthUser, error) {
+	adminMode bool) (*users.AuthUser, error) {
 	//log.Debug().Msgf("create user start %s %s", email.Address, userName)
 
-	err := userdb.CheckPassword(password)
+	err := users.CheckPassword(password)
 
 	if err != nil {
 		return nil, err
 	}
 
-	hash := auth.HashPassword(password)
+	hash := users.HashPassword(password)
 
 	// default to unverified i.e. if time is epoch (1970) assume
 	// unverified
@@ -1290,7 +1289,7 @@ func (pgdb *PostgresUserDB) CreateUser(email *mail.Address,
 
 	log.Debug().Msgf("created user %v", authUser)
 
-	group, err := pgdb.FindGroupByName(auth.GroupLogin)
+	group, err := pgdb.FindGroupByName(users.GroupLogin)
 
 	if err != nil {
 		return nil, err
@@ -1322,7 +1321,7 @@ func (pgdb *PostgresUserDB) CreateUser(email *mail.Address,
 	return pgdb.FindUserById(authUser.Id)
 }
 
-func (pgdb *PostgresUserDB) updateUser(authUser *auth.AuthUser,
+func (pgdb *PostgresUserDB) updateUser(authUser *users.AuthUser,
 	email *mail.Address,
 	username string,
 	password string,
@@ -1330,8 +1329,8 @@ func (pgdb *PostgresUserDB) updateUser(authUser *auth.AuthUser,
 	pictureUrl string,
 	emailIsVerified bool,
 	authProvider string,
-	adminMode bool) (*auth.AuthUser, error) {
-	err := userdb.CheckPassword(password)
+	adminMode bool) (*users.AuthUser, error) {
+	err := users.CheckPassword(password)
 
 	log.Debug().Msgf("stupd %s", pictureUrl)
 
@@ -1344,7 +1343,7 @@ func (pgdb *PostgresUserDB) updateUser(authUser *auth.AuthUser,
 	// user already exists so check if verified
 
 	//if authUser.EmailVerifiedAt > userdb.EmailNotVerifiedDate {
-	//	return nil, auth.NewAccountError("user already registered: please sign up with a different email address")
+	//	return nil, users.NewAccountError("user already registered: please sign up with a different email address")
 	//}
 
 	if emailIsVerified {

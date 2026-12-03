@@ -10,9 +10,10 @@ import (
 	"github.com/antonybholmes/go-sys"
 	"github.com/antonybholmes/go-sys/collections"
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
-	"github.com/antonybholmes/go-web/auth"
-	"github.com/antonybholmes/go-web/auth/token"
+
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -287,7 +288,7 @@ func (re *RuleEngine) IsAccessAllowed(method MethodType, path string, token *tok
 	log.Debug().Msgf("IsAccessAllowed: method=%s, path=%s, tokenType=%s, permissions=%v", method, path, token.Type, token.Permissions)
 
 	// Admin has access to everything so don't need to check permissions specifically.
-	if auth.HasAdminPermission(token.Permissions) {
+	if users.HasAdminPermission(token.Permissions) {
 
 		log.Debug().Msgf("access allowed for admin permissions %v", token.Permissions)
 		return nil
