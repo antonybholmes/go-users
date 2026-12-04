@@ -243,9 +243,13 @@ func (v *Validator) LoadTokenClaims() *Validator {
 	if v.Claims == nil {
 		user, ok := v.c.Get(web.SessionUser)
 
-		if ok {
-			v.Claims = user.(*token.AuthUserJwtClaims)
+		if !ok {
+			v.Err = errors.New("no user in context")
+			return v
 		}
+
+		v.Claims = user.(*token.AuthUserJwtClaims)
+
 	}
 
 	return v

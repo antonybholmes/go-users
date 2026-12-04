@@ -285,7 +285,7 @@ func (re *RuleEngine) GetRoutePermissions(method MethodType,
 
 func (re *RuleEngine) IsAccessAllowed(method MethodType, path string, token *token.AuthUserJwtClaims) error {
 
-	log.Debug().Msgf("IsAccessAllowed: method=%s, path=%s, tokenType=%s, permissions=%v", method, path, token.Type, token.Permissions)
+	log.Debug().Str("method", string(method)).Str("path", path).Str("tokenType", token.Type).Str("permissions", strings.Join(token.Permissions, ", ")).Msg("Checking access")
 
 	// Admin has access to everything so don't need to check permissions specifically.
 	if users.HasAdminPermission(token.Permissions) {
