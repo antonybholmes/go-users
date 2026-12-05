@@ -87,6 +87,10 @@ type (
 	ES256TokenSigner struct {
 		secret crypto.Signer
 	}
+
+	ES384TokenSigner struct {
+		secret crypto.Signer
+	}
 )
 
 const (
@@ -372,6 +376,24 @@ func NewES256TokenSigner(secret crypto.Signer) *ES256TokenSigner {
 func (tc *ES256TokenSigner) Sign(claims jwt.Claims) (string, error) {
 
 	token := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
+
+	// Generate encoded token and send it as response.
+	t, err := token.SignedString(tc.secret)
+
+	if err != nil {
+		return "", err
+	}
+
+	return t, nil
+}
+
+func NewES384TokenSigner(secret crypto.Signer) *ES384TokenSigner {
+	return &ES384TokenSigner{secret: secret}
+}
+
+func (tc *ES384TokenSigner) Sign(claims jwt.Claims) (string, error) {
+
+	token := jwt.NewWithClaims(jwt.SigningMethodES384, claims)
 
 	// Generate encoded token and send it as response.
 	t, err := token.SignedString(tc.secret)
