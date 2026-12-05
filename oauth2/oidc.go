@@ -164,16 +164,14 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 	}
 
 	oidcClaims := &OIDCClaims{
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    issuer,
-			Audience:  audience,
-			ExpiresAt: expiresAt,
-			IssuedAt:  issuedAt,
-			NotBefore: notBefore,
-		},
-		Email:   email,
-		Name:    name,
-		Picture: picture,
+		Issuer:    issuer,
+		Audience:  audience,
+		ExpiresAt: expiresAt,
+		IssuedAt:  issuedAt,
+		NotBefore: notBefore,
+		Email:     email,
+		Name:      name,
+		Picture:   picture,
 	}
 
 	return v.verifyClaims(oidcClaims)
@@ -267,6 +265,8 @@ func fetchOIDCConfig(ctx context.Context, url string) (*OIDCConfig, error) {
 	return &cfg, nil
 }
 
+// Normalizes and retrieves a string claim from the JWT claims map.
+// Returns an error if the claim is missing or not a string.
 func getStringClaim(claims jwt.MapClaims, key string) (string, error) {
 	val, ok := claims[key]
 	if !ok {
