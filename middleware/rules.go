@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/antonybholmes/go-sys/log"
-	"github.com/antonybholmes/go-users/middleware/access"
+	"github.com/antonybholmes/go-users/middleware/access/rules"
 	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
 
@@ -13,7 +13,7 @@ import (
 
 // AccessTokenRulesMiddleware checks if the user has access based on the access token
 // and the rules defined in the rule engine.
-func AccessTokenRulesMiddleware(userClaimsParser *UserJWTParser, ruleEngine *access.RuleEngine) gin.HandlerFunc {
+func AccessTokenRulesMiddleware(userClaimsParser *UserJWTParser, ruleEngine *rules.RuleEngine) gin.HandlerFunc {
 	// create a function that extracts user from context
 
 	return func(c *gin.Context) {
@@ -34,8 +34,8 @@ func AccessTokenRulesMiddleware(userClaimsParser *UserJWTParser, ruleEngine *acc
 		//log.Debug().Msgf("Checking access for method=%s, path=%s, tokenType=%s, roles=%v", c.Request.Method, c.FullPath(), userToken.Type, userToken.Roles)
 
 		// Use the route engine to check access based on the path, user token type and the permissions in the token
-		err = ruleEngine.IsAccessAllowed(access.MethodType(c.Request.Method),
-			c.FullPath(),
+		err = ruleEngine.IsAccessAllowed(c.FullPath(),
+			rules.MethodType(c.Request.Method),
 			userToken)
 
 		if err != nil {

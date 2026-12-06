@@ -1,13 +1,13 @@
-package access
+package rules
 
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"sort"
 	"strings"
 
-	"github.com/antonybholmes/go-sys"
 	"github.com/antonybholmes/go-sys/collections"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
@@ -34,13 +34,17 @@ type (
 	MethodType string
 
 	PermissionToken struct {
-		Type        string   `json:"type"`
-		Permissions []string `json:"permissions"`
+		// The type of the permission token, e.g access
+		Type string `json:"type"`
+		// The specific permissions associated with this token, e.g. billing:customers
+		Permissions []*Permission `json:"permissions"`
 	}
 
 	AccessMethod struct {
-		Type   MethodType        `json:"type"`
-		Tokens []PermissionToken `json:"tokens"`
+		// The HTTP method type (GET, POST, PUT, DELETE) for this access method
+		Type MethodType `json:"type"`
+		// The permission tokens required for this access method
+		Tokens []*PermissionToken `json:"tokens"`
 	}
 
 	// Defines an access control rule for a specific path, methods, and token types.
@@ -48,17 +52,17 @@ type (
 		Version     string           `json:"version,omitempty"`
 		Description string           `json:"description,omitempty"`
 		Updated     string           `json:"updated,omitempty"`
-		Methods     []AccessMethod   `json:"methods"`
+		Methods     []*AccessMethod  `json:"methods"`
 		Path        string           `json:"path"`
-		Audience    jwt.ClaimStrings `json:"audience"`
+		Audience    jwt.ClaimStrings `json:"audience,omitempty"`
 	}
 
 	// The collection of all rules for the web application
 	RuleSet struct {
-		Version     string       `json:"version,omitempty"`
-		Description string       `json:"description,omitempty"`
-		Updated     string       `json:"updated,omitempty"`
-		Rules       []AccessRule `json:"rules"`
+		Version     string        `json:"version,omitempty"`
+		Description string        `json:"description,omitempty"`
+		Updated     string        `json:"updated,omitempty"`
+		Rules       []*AccessRule `json:"rules"`
 	}
 
 	AccessRuleError struct {
@@ -73,15 +77,17 @@ type (
 	RuleEngine struct {
 		//rules map[string]map[string]map[string]map[string]*sys.StringSet
 		rules         map[string]Rule
-		wildcardRules map[string][]Rule
+		wildcardRules map[string]map[string]Rule
 	}
 )
 
 const (
-	MethodGet    MethodType = "GET"
-	MethodPost   MethodType = "POST"
-	MethodPut    MethodType = "PUT"
-	MethodDelete MethodType = "DELETE"
+	MethodGet     MethodType = http.MethodGet
+	MethodPost    MethodType = http.MethodPost
+	MethodPut     MethodType = http.MethodPut
+	MethodDelete  MethodType = http.MethodDelete
+	MethodPatch   MethodType = http.MethodPatch
+	MethodOptions MethodType = http.MethodOptions
 )
 
 func NewAccessRuleError(s string) *AccessRuleError {
@@ -96,7 +102,7 @@ func (e *AccessRuleError) Error() string {
 // rules. We match info from the jwt and url request to find relevant rules for access control.
 // For wildcard rules, the path is not included in the key
 func makeExactPathRuleKey(method MethodType, tokenType string, audience jwt.ClaimStrings, path string) string {
-	path = strings.TrimSuffix(path, "/") // remove trailing slash if present
+	path = normalizePath(path)
 
 	return makeWildcardRuleKey(method, tokenType, audience) + web.Sep + path
 }
@@ -108,38 +114,36 @@ func makeWildcardRuleKey(method MethodType, tokenType string, audience jwt.Claim
 		audience = jwt.ClaimStrings{"*"}
 	}
 
-	sort.Strings(audience) // ensure consistent ordering for key generation
+	// ensure consistent ordering for key generation
+	sort.Strings(audience)
 
 	return strings.ToLower(string(method) + web.Sep + tokenType + web.Sep + strings.Join(audience, ","))
-}
-
-func NewRuleEngine() *RuleEngine {
-	return &RuleEngine{
-		rules:         make(map[string]Rule),
-		wildcardRules: make(map[string][]Rule),
-	}
 }
 
 // LoadRules loads access control rules from a JSON file.
 // This will panic if the file cannot be read or parsed since
 // it is assumed that the rules file is correct and present at startup.
-func (re *RuleEngine) LoadRules(filename string) {
-	data := sys.Must(os.ReadFile(filename))
+func NewRuleEngine(filename string) (*RuleEngine, error) {
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		return nil, err
+	}
 
 	// Load the rules from the JSON data into the RuleEngine
 	var rules RuleSet
-	sys.VoidMust(json.Unmarshal(data, &rules))
+	if err := json.Unmarshal(data, &rules); err != nil {
+		return nil, err
+	}
 
-	var isExact bool
+	re := RuleEngine{
+		rules:         make(map[string]Rule),
+		wildcardRules: make(map[string]map[string]Rule),
+	}
 
 	for _, r := range rules.Rules {
+		isExact := !strings.HasSuffix(r.Path, "/*")
 
-		path := r.Path
-
-		isExact = !strings.HasSuffix(path, "/*")
-
-		// remove trailing slash if present
-		path = strings.TrimSuffix(strings.TrimSuffix(path, "/*"), "/")
+		path := normalizePath(r.Path)
 
 		// which method types does this rule apply to e.g. GET, POST etc
 		for _, m := range r.Methods {
@@ -147,53 +151,45 @@ func (re *RuleEngine) LoadRules(filename string) {
 			// which types of tokens are accepted for this rule
 			for _, t := range m.Tokens {
 
+				permissions := collections.NewSet[string]()
+
+				// we must add the wildcard version of all permissions
+				// so we will match to users with wildcard permissions as well
+				for _, perm := range t.Permissions {
+					permissions.Add(perm.String())
+					permissions.Add(perm.Wildcard().String())
+				}
+
 				if isExact {
 					re.rules[makeExactPathRuleKey(m.Type, t.Type, r.Audience, path)] = Rule{
 						Path:        path,
-						Permissions: collections.NewSet(t.Permissions...),
+						Permissions: permissions,
 					}
 				} else {
+					/// for the particular permission key keep a collection of rules
+					// to match against
 					key := makeWildcardRuleKey(m.Type, t.Type, r.Audience)
 
-					re.wildcardRules[key] = append(re.wildcardRules[key], Rule{
+					if re.wildcardRules[key] == nil {
+						re.wildcardRules[key] = make(map[string]Rule)
+					}
+
+					re.wildcardRules[key][path] = Rule{
 						Path:        path,
-						Permissions: collections.NewSet(t.Permissions...),
-					})
+						Permissions: permissions,
+					}
 				}
-
-				// if re.rules[matchType] == nil {
-				// 	re.rules[matchType] = make(map[string]map[string]map[string]*sys.StringSet)
-				// }
-
-				// if re.rules[matchType][methodType] == nil {
-				// 	re.rules[matchType][methodType] = make(map[string]map[string]*sys.StringSet)
-				// }
-
-				// if re.rules[matchType][methodType][tokenType] == nil {
-				// 	re.rules[matchType][methodType][tokenType] = make(map[string]*sys.StringSet)
-				// }
-
-				// // path is last as this is the most expensive to check
-				// // so we can quickly eliminate rules that don't match method or token
-				// // before checking path
-				// re.rules[matchType][methodType][tokenType][path] = sys.NewStringSet().ListUpdate(t.Permissions) //  = append(re.rules[rule.Method][rule.Token][rule.Path], rule)
 			}
 		}
 	}
 
-	// sort wildcard rules by path length descending so that longest match is found first
-	for key := range re.wildcardRules {
-
-		sort.Slice(re.wildcardRules[key], func(i, j int) bool {
-			return len(re.wildcardRules[key][i].Path) > len(re.wildcardRules[key][j].Path)
-		})
-
-	}
-
 	log.Info().Msgf("Loaded %d access rules from %s", len(rules.Rules), filename)
+
+	return &re, nil
 }
 
-func (re *RuleEngine) getWildCardRoles(method MethodType,
+// Generally avoid wildcard matches as slower to find
+func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 	tokenType string,
 	audience jwt.ClaimStrings,
 	path string) (collections.Set[string], error) {
@@ -201,61 +197,46 @@ func (re *RuleEngine) getWildCardRoles(method MethodType,
 
 	key := makeWildcardRuleKey(method, tokenType, audience)
 
-	// matchTypeRules, ok := re.rules[MATCH_TYPE_WILDCARD]
-
-	// if !ok {
-	// 	return nil, fmt.Errorf("no rules for match type %s for path %s", MATCH_TYPE_EXACT, path)
-	// }
-
-	// methodRules, ok := matchTypeRules[method]
-
-	// if !ok {
-	// 	return nil, fmt.Errorf("no rules for method %s for path %s", method, path)
-	// }
-
-	tokenRules, ok := re.wildcardRules[key]
+	wildCardRuleMap, ok := re.wildcardRules[key]
 
 	if !ok {
 		return nil, fmt.Errorf("no rules for token type %s for method %s for path %s", tokenType, method, path)
 	}
 
-	// sort paths descending by length so that the longest match is found first
-	// rulePaths := make([]string, 0, len(tokenRules))
-
-	// for rulePath := range tokenRules {
-	// 	rulePaths = append(rulePaths, rulePath)
-	// }
-
-	// sort.Slice(rulePaths, func(i, j int) bool {
-	// 	return len(rulePaths[i]) > len(rulePaths[j])
-	// })
-
-	// find the first matching rule that is longest
-	for _, wc := range tokenRules {
-
-		// see if path starts with rulePath prefix
-		if strings.HasPrefix(path, wc.Path) {
-			return wc.Permissions, nil
-		}
-
+	// best case: exact match for the path exists in the wildcard rules
+	if rule, ok := wildCardRuleMap[path]; ok {
+		return rule.Permissions, nil
 	}
 
-	// No matching rules found
-	return nil, fmt.Errorf("no rules found")
+	// 3. Walk backward slash-by-slash from longest to shortest
+	for i := len(path) - 1; i > 0; i-- {
+		if path[i] == '/' {
+			prefix := path[:i]
+			if val, ok := wildCardRuleMap[prefix]; ok {
+				return val.Permissions, nil
+			}
+		}
+	}
+
+	// 4. Fallback to root wildcard "/*" if registered
+	if val, ok := wildCardRuleMap["/"]; ok {
+		return val.Permissions, nil
+	}
+
+	return nil, fmt.Errorf("no wildcard rules matched for path %s", path)
 }
 
 // Get the rules for a given method, path and token. This is the core function that checks for matching rules based on the request and token info.
 // It first checks for exact path matches and if no rules are found, it returns an error.
-func (re *RuleEngine) getPermissionsForRoute(method MethodType,
-	path string,
-	token *token.AuthUserJwtClaims) (collections.Set[string], error) {
+func (re *RuleEngine) getPermissionsFromExactPath(path string,
+	method MethodType,
+	authUserClaims *token.AuthUserJwtClaims,
 
-	log.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, token.Type, path)
+) (collections.Set[string], error) {
 
-	key := makeExactPathRuleKey(method, token.Type, token.Audience, path)
+	log.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, authUserClaims.Type, path)
 
-	//log.Debug().Msgf("Looking for exact rule with key=%s", key)
-	//log.Debug().Msgf("Available exact rules: %v", strings.Join(sys.SortedMapKeys(re.rules), ", "))
+	key := makeExactPathRuleKey(method, authUserClaims.Type, authUserClaims.Audience, path)
 
 	// Exact match rules, ideally all routes should be exact matches
 	rule, ok := re.rules[key]
@@ -267,25 +248,24 @@ func (re *RuleEngine) getPermissionsForRoute(method MethodType,
 	return rule.Permissions, nil
 }
 
-func (re *RuleEngine) GetRoutePermissions(method MethodType,
-	path string,
-	token *token.AuthUserJwtClaims) (collections.Set[string], error) {
+func (re *RuleEngine) GetRoutePermissions(path string,
+	method MethodType,
+	authUserClaims *token.AuthUserJwtClaims) (collections.Set[string], error) {
 
-	rules, err := re.getPermissionsForRoute(method, path, token)
+	path = normalizePath(path)
+
+	rules, err := re.getPermissionsFromExactPath(path, method, authUserClaims)
 
 	if err == nil {
 		return rules, nil
 	}
 
 	// try wildcard rules if no exact match rules found
-
-	return re.getWildCardRoles(method, token.Type, token.Audience, path)
+	return re.getPermissionsFromWildcardPath(method, authUserClaims.Type, authUserClaims.Audience, path)
 
 }
 
-func (re *RuleEngine) IsAccessAllowed(method MethodType, path string, token *token.AuthUserJwtClaims) error {
-
-	log.Debug().Str("method", string(method)).Str("path", path).Str("tokenType", token.Type).Str("permissions", strings.Join(token.Permissions, ", ")).Msg("Checking access")
+func (re *RuleEngine) IsAccessAllowed(path string, method MethodType, token *token.AuthUserJwtClaims) error {
 
 	// Admin has access to everything so don't need to check permissions specifically.
 	if users.HasAdminPermission(token.Permissions) {
@@ -296,7 +276,7 @@ func (re *RuleEngine) IsAccessAllowed(method MethodType, path string, token *tok
 
 	// Oh dear, not an admin, need to check route permissions
 
-	matchingPermissions, err := re.GetRoutePermissions(method, path, token)
+	matchingPermissions, err := re.GetRoutePermissions(path, method, token)
 
 	if err != nil {
 		return err
@@ -319,4 +299,13 @@ func (re *RuleEngine) IsAccessAllowed(method MethodType, path string, token *tok
 
 	log.Debug().Msgf("Access allowed for permissions %v", userPermissions)
 	return nil
+}
+
+func normalizePath(path string) string {
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+
+	return strings.TrimRight(strings.TrimSuffix(strings.ToLower(path), "/*"), "/")
+
 }
