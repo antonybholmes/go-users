@@ -3,9 +3,9 @@ package s3
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/antonybholmes/go-sys/db"
+	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users/aws"
 	"github.com/jackc/pgx/v5"
@@ -13,12 +13,8 @@ import (
 )
 
 type (
-	S3Bucket struct {
-		ID        string    `db:"id" json:"id"`
-		Name      string    `db:"name" json:"name"`
-		CreatedAt time.Time `db:"created_at" json:"created_at,omitempty"`
-		UpdatedAt time.Time `db:"updated_at" json:"updated_at,omitempty"`
-	}
+	// Alias
+	S3Bucket sysdb.UUIDEntity
 
 	UserS3DBStore struct {
 		Pool *pgxpool.Pool
@@ -118,8 +114,8 @@ func InsertObjectTx(ctx context.Context, tx pgx.Tx, bucket *S3Bucket, object *aw
 	args := pgx.NamedArgs{
 		"id":           object.ID,
 		"bucket_id":    bucket.ID,
-		"object_key":   object.ObjectKey,
-		"filename":     object.Filename,
+		"object_key":   object.Key,
+		"filename":     object.Name,
 		"content_type": object.ContentType,
 		"size_bytes":   object.Size,
 	}
