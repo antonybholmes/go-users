@@ -70,19 +70,19 @@ func userHasRole(groups []*RBACGroup, f func(roles collections.Set[string]) bool
 	return f(permissions)
 }
 
-func UserHasSuperRole(user *AuthUser) bool {
+func UserHasSuperRole(user *User) bool {
 	return userHasRole(user.Groups, func(roles collections.Set[string]) bool {
 		return roles.Has(RoleSuper)
 	})
 }
 
-func UserHasAdminRole(user *AuthUser) bool {
+func UserHasAdminRole(user *User) bool {
 	return userHasRole(user.Groups, func(roles collections.Set[string]) bool {
 		return roles.Has(RoleAdmin) || roles.Has(RoleSuper)
 	})
 }
 
-func UserHasWebLoginInRole(user *AuthUser) bool {
+func UserHasWebLoginInRole(user *User) bool {
 	return userHasRole(user.Groups, func(roles collections.Set[string]) bool {
 		return roles.Has(RoleWebLogin)
 	})
@@ -125,7 +125,7 @@ func UserHasWebLoginInRole(user *AuthUser) bool {
 
 // Simplify user groups to role permissions for use in tokens etc which
 // don't need the full group structure but just the roles and permissions
-func GetRolesFromUser(user *AuthUser) []*Role {
+func GetRolesFromUser(user *User) []*Role {
 	ret := make([]*Role, 0, len(user.Groups))
 
 	used := collections.NewSet[string]()

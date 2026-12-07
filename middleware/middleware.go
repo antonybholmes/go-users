@@ -123,7 +123,7 @@ func SessionIsValidMiddleware() gin.HandlerFunc {
 // 	return JwtHasPermissionsMiddleware("rdf:view")
 // }
 
-func GetUser(c *gin.Context) (*users.AuthUser, error) {
+func GetUser(c *gin.Context) (*users.User, error) {
 
 	v, exists := c.Get("user")
 
@@ -131,7 +131,7 @@ func GetUser(c *gin.Context) (*users.AuthUser, error) {
 		return nil, errors.New("no user in context")
 	}
 
-	user := v.(*users.AuthUser)
+	user := v.(*users.User)
 
 	return user, nil
 }

@@ -52,7 +52,7 @@ type (
 	// update some of their own info such as name.
 	UserBodyReq struct {
 		web.RedirectUrlReq
-		Id              string   `json:"id"`
+		ID              string   `json:"id"`
 		Username        string   `json:"username"`
 		Email           string   `json:"email"`
 		PictureUrl      string   `json:"pictureUrl"`
@@ -68,8 +68,11 @@ type (
 
 	SignupReq struct {
 		web.RedirectUrlReq
-		User
-		Password string `json:"password"`
+		Email     string `json:"email"`
+		Username  string `json:"username"`
+		FirstName string `json:"firstName"`
+		LastName  string `json:"lastName"`
+		Password  string `json:"password"`
 	}
 )
 

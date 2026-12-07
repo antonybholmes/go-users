@@ -22,12 +22,12 @@ type (
 		Expires string `json:"expires"`
 	}
 
-	User struct {
-		Email     string `db:"email"`
-		UserName  string `db:"username"`
-		FirstName string `db:"first_name"`
-		LastName  string `db:"last_name"`
-	}
+	// User struct {
+	// 	Email     string `db:"email"`
+	// 	UserName  string `db:"username"`
+	// 	FirstName string `db:"first_name"`
+	// 	LastName  string `db:"last_name"`
+	// }
 
 	AuthProvider struct {
 		UpdatedAt *time.Time `json:"updatedAt"`
@@ -36,51 +36,50 @@ type (
 	}
 
 	UserAuthProvider struct {
-		UserId       *AuthUser     `json:"user"`
+		UserId       *User         `json:"user"`
 		AuthProvider *AuthProvider `json:"authProvider"`
 		Id           string        `json:"id"`
 	}
 
-	PublicKey struct {
-		Id   string `json:"id"`
-		Name string `json:"name"`
-		Key  string `json:"key"`
-	}
+	// PublicKey struct {
+	// 	Id   string `json:"id"`
+	// 	Name string `json:"name"`
+	// 	Key  string `json:"key"`
+	// }
 
-	AuthUser struct {
-		CreatedAt       *time.Time      `json:"createdAt"`
+	User struct {
+		CreatedAt       *time.Time      `json:"createdAt,omitempty"`
 		EmailVerifiedAt *time.Time      `json:"-"`
-		UpdatedAt       *time.Time      `json:"updatedAt"`
-		Name            string          `json:"name"`
-		Username        string          `json:"username"`
-		Email           string          `json:"email"`
+		UpdatedAt       *time.Time      `json:"updatedAt,omitempty"`
+		ID              string          `json:"id"`
+		Email           string          `json:"email,omitempty"`
+		Username        string          `json:"username,omitempty"`
+		Name            string          `json:"name,omitempty"`
 		PictureUrl      string          `json:"pictureUrl,omitempty"`
 		HashedPassword  string          `json:"-"`
-		Id              string          `json:"id"`
-		Groups          []*RBACGroup    `json:"groups"`
-		PublicKeys      []*PublicKey    `json:"publicKeys"`
-		ApiKeys         []string        `json:"apiKeys"`
-		AuthProviders   []*AuthProvider `json:"authProviders"`
-		IsLocked        bool            `json:"isLocked"`
+		Groups          []*RBACGroup    `json:"groups,omitempty"`
+		AuthProviders   []*AuthProvider `json:"authProviders,omitempty"`
+		ApiKeys         []string        `json:"apiKeys,omitempty"`
+		IsLocked        bool            `json:"isLocked,omitempty"`
 	}
 
 	UserDB interface {
 		NumUsers() (int, error)
 
-		Users(records int, offset int) ([]*AuthUser, error)
+		Users(records int, offset int) ([]*User, error)
 
 		DeleteUser(publicId string) error
 
 		// find a user by their email address, returns
 		// an error if not found
-		FindUserByEmail(email *mail.Address) (*AuthUser, error)
+		FindUserByEmail(email *mail.Address) (*User, error)
 
-		FindUserByUsername(username string) (*AuthUser, error)
+		FindUserByUsername(username string) (*User, error)
 
 		// Find user by their uuid (public ID)
-		FindUserById(id string) (*AuthUser, error)
+		FindUserById(id string) (*User, error)
 
-		FindUserByApiKey(key string) (*AuthUser, error)
+		FindUserByApiKey(key string) (*User, error)
 
 		Roles() ([]*RBACRole, error)
 		Groups() ([]*RBACGroup, error)
@@ -90,43 +89,43 @@ type (
 		FindGroupByName(name string) (*RBACGroup, error)
 
 		// Mark a user's email as verified
-		SetEmailIsVerified(user *AuthUser) (*time.Time, error)
+		SetEmailIsVerified(user *User) (*time.Time, error)
 
 		// change a user's username. AdminMode allows changing other users' usernames
 		// and bypasses certain checks and is for use by administrators only.
-		SetUsername(user *AuthUser, username string, adminMode bool) (string, error)
+		SetUsername(user *User, username string, adminMode bool) (string, error)
 
 		// change a user's password
-		SetPassword(user *AuthUser, password string, adminMode bool) (string, error)
+		SetPassword(user *User, password string, adminMode bool) (string, error)
 
 		// update user info
-		SetUserInfo(user *AuthUser,
+		SetUserInfo(user *User,
 			username string,
 			name string,
 			adminMode bool) error
 
 		// change a user's email address
-		SetEmailAddress(user *AuthUser, address *mail.Address, adminMode bool) error
+		SetEmailAddress(user *User, address *mail.Address, adminMode bool) error
 
-		SetPictureUrl(user *AuthUser, pictureUrl string, adminMode bool) error
+		SetPictureUrl(user *User, pictureUrl string, adminMode bool) error
 
 		// set a user's groups
-		SetUserGroups(user *AuthUser, groups []string, adminMode bool) error
+		SetUserGroups(user *User, groups []string, adminMode bool) error
 
 		// add a group to a user
-		AddUserToGroup(user *AuthUser, group *RBACGroup, adminMode bool) error
+		AddUserToGroup(user *User, group *RBACGroup, adminMode bool) error
 
 		// create a new api key for a user, adminMode allows creating keys for other users
-		CreateApiKeyForUser(user *AuthUser, adminMode bool) error
+		CreateApiKeyForUser(user *User, adminMode bool) error
 
-		CreateUserFromSignup(user *UserBodyReq) (*AuthUser, error)
+		CreateUserFromSignup(user *UserBodyReq) (*User, error)
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
 		CreateUserFromOAuth2(email *mail.Address,
 			name string,
 			pictureUrl string,
-			authProvider string) (*AuthUser, error)
+			authProvider string) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
@@ -137,7 +136,7 @@ type (
 			pictureUrl string,
 			emailIsVerified bool,
 			authProvider string,
-			adminMode bool) (*AuthUser, error)
+			adminMode bool) (*User, error)
 
 		CreateUser(email *mail.Address,
 			userName string,
@@ -146,7 +145,7 @@ type (
 			pictureUrl string,
 			emailIsVerified bool,
 			authProvider string,
-			adminMode bool) (*AuthUser, error)
+			adminMode bool) (*User, error)
 	}
 )
 
@@ -194,7 +193,14 @@ var (
 // 	return &mail.Address{Name: user.Name, Address: user.Email}
 // }
 
-func (user *AuthUser) CheckPasswordsMatch(plainPwd string) error {
+func NewBasicUser(id, email string) *User {
+	return &User{
+		ID:    id,
+		Email: email,
+	}
+}
+
+func (user *User) CheckPasswordsMatch(plainPwd string) error {
 	return CheckPasswordsMatch(user.HashedPassword, plainPwd)
 }
 

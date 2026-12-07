@@ -226,7 +226,7 @@ func (mydb *MySQLUserDB) NumUsers() (int, error) {
 	return n, nil
 }
 
-func (mydb *MySQLUserDB) Users(records int, offset int) ([]*users.AuthUser, error) {
+func (mydb *MySQLUserDB) Users(records int, offset int) ([]*users.User, error) {
 	//log.Debug().Msgf("users %d %d", records, offset)
 
 	rows, err := mydb.db.Query(UsersSql, records, offset)
@@ -237,7 +237,7 @@ func (mydb *MySQLUserDB) Users(records int, offset int) ([]*users.AuthUser, erro
 
 	defer rows.Close()
 
-	authUsers := make([]*users.AuthUser, 0, records)
+	authUsers := make([]*users.User, 0, records)
 
 	//var createdAt time.Duration
 	//var updatedAt time.Duration
@@ -245,12 +245,12 @@ func (mydb *MySQLUserDB) Users(records int, offset int) ([]*users.AuthUser, erro
 
 	for rows.Next() {
 		// need to initialize slices here to avoid nil
-		authUser := users.AuthUser{
+		authUser := users.User{
 			Groups:  make([]*users.RBACGroup, 0, 5),
 			ApiKeys: make([]string, 0, 5),
 		}
 
-		err := rows.Scan(&authUser.Id,
+		err := rows.Scan(&authUser.ID,
 			&authUser.Name,
 			&authUser.Username,
 			&authUser.Email,
@@ -303,11 +303,11 @@ func (mydb *MySQLUserDB) DeleteUser(publicId string) error {
 	return nil
 }
 
-func (mydb *MySQLUserDB) FindUserByEmail(email *mail.Address) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) FindUserByEmail(email *mail.Address) (*users.User, error) {
 	return mydb.findUser(mydb.db.QueryRow(FindUserByEmailSql, email.Address))
 }
 
-func (mydb *MySQLUserDB) FindUserByUsername(username string) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) FindUserByUsername(username string) (*users.User, error) {
 
 	if strings.Contains(username, "@") {
 		email, err := mail.ParseAddress(username)
@@ -328,20 +328,20 @@ func (mydb *MySQLUserDB) FindUserByUsername(username string) (*users.AuthUser, e
 	return mydb.findUser(mydb.db.QueryRow(FindUserByUsernameSql, username))
 }
 
-func (mydb *MySQLUserDB) FindUserById(id string) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) FindUserById(id string) (*users.User, error) {
 	return mydb.findUser(mydb.db.QueryRow(FindUserByIdSql, id))
 }
 
-func (mydb *MySQLUserDB) FindUserByPublicId(publicId string) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) FindUserByPublicId(publicId string) (*users.User, error) {
 	return mydb.findUser(mydb.db.QueryRow(FindUserByPublicIdSql, publicId))
 }
 
-func (mydb *MySQLUserDB) findUser(row *sql.Row) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) findUser(row *sql.Row) (*users.User, error) {
 
-	var authUser users.AuthUser
+	var authUser users.User
 	//var updatedAt int64
 
-	err := row.Scan(&authUser.Id,
+	err := row.Scan(&authUser.ID,
 		&authUser.Name,
 		&authUser.Username,
 		&authUser.Email,
@@ -372,7 +372,7 @@ func (mydb *MySQLUserDB) findUser(row *sql.Row) (*users.AuthUser, error) {
 	return &authUser, nil
 }
 
-func (mydb *MySQLUserDB) FindUserByApiKey(key string) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) FindUserByApiKey(key string) (*users.User, error) {
 
 	if !sys.IsValidUUID(key) {
 		return nil, fmt.Errorf("api key is not in valid format")
@@ -392,7 +392,7 @@ func (mydb *MySQLUserDB) FindUserByApiKey(key string) (*users.AuthUser, error) {
 	return mydb.FindUserById(userId)
 }
 
-func (mydb *MySQLUserDB) AddGroupsToUser(authUser *users.AuthUser) error {
+func (mydb *MySQLUserDB) AddGroupsToUser(authUser *users.User) error {
 
 	groups, err := mydb.UserGroups(authUser)
 
@@ -423,7 +423,7 @@ func (mydb *MySQLUserDB) AddGroupsToUser(authUser *users.AuthUser) error {
 
 // }
 
-func (mydb *MySQLUserDB) AddApiKeysToUser(authUser *users.AuthUser) error {
+func (mydb *MySQLUserDB) AddApiKeysToUser(authUser *users.User) error {
 
 	keys, err := mydb.UserApiKeys(authUser)
 
@@ -436,9 +436,9 @@ func (mydb *MySQLUserDB) AddApiKeysToUser(authUser *users.AuthUser) error {
 	return nil
 }
 
-func (mydb *MySQLUserDB) UserApiKeys(user *users.AuthUser) ([]string, error) {
+func (mydb *MySQLUserDB) UserApiKeys(user *users.User) ([]string, error) {
 
-	rows, err := mydb.db.Query(UsersApiKeysSql, user.Id)
+	rows, err := mydb.db.Query(UsersApiKeysSql, user.ID)
 
 	if err != nil {
 		return nil, fmt.Errorf("user roles not found")
@@ -464,13 +464,13 @@ func (mydb *MySQLUserDB) UserApiKeys(user *users.AuthUser) ([]string, error) {
 	return keys, nil
 }
 
-func (mydb *MySQLUserDB) UserPublicKeys(user *users.AuthUser) ([]ed25519.PublicKey, error) {
+func (mydb *MySQLUserDB) UserPublicKeys(user *users.User) ([]ed25519.PublicKey, error) {
 	return nil, fmt.Errorf("not implemented")
 }
 
-func (mydb *MySQLUserDB) UserGroups(user *users.AuthUser) ([]*users.RBACGroup, error) {
+func (mydb *MySQLUserDB) UserGroups(user *users.User) ([]*users.RBACGroup, error) {
 
-	rows, err := mydb.db.Query(UserRolesSql, user.Id)
+	rows, err := mydb.db.Query(UserRolesSql, user.ID)
 
 	if err != nil {
 		return nil, fmt.Errorf("user roles not found")
@@ -717,7 +717,7 @@ func (mydb *MySQLUserDB) SetIsVerified(userId string) error {
 	return nil
 }
 
-func (mydb *MySQLUserDB) SetPassword(user *users.AuthUser, password string) error {
+func (mydb *MySQLUserDB) SetPassword(user *users.User, password string) error {
 	if user.IsLocked {
 		return users.NewAccountError("account is locked and cannot be edited")
 	}
@@ -730,7 +730,7 @@ func (mydb *MySQLUserDB) SetPassword(user *users.AuthUser, password string) erro
 
 	hash := users.HashPassword(password)
 
-	_, err = mydb.db.Exec(SetPasswordSql, hash, user.Id)
+	_, err = mydb.db.Exec(SetPasswordSql, hash, user.ID)
 
 	if err != nil {
 		return users.NewAccountError("could not update password")
@@ -794,7 +794,7 @@ func (mydb *MySQLUserDB) SetPassword(user *users.AuthUser, password string) erro
 // 	return err
 // }
 
-func (mydb *MySQLUserDB) SetUserInfo(user *users.AuthUser,
+func (mydb *MySQLUserDB) SetUserInfo(user *users.User,
 	username string,
 	firstName string,
 	lastName string,
@@ -818,7 +818,7 @@ func (mydb *MySQLUserDB) SetUserInfo(user *users.AuthUser,
 		}
 	}
 
-	_, err := mydb.db.Exec(SetInfoSql, username, firstName, lastName, user.Id)
+	_, err := mydb.db.Exec(SetInfoSql, username, firstName, lastName, user.ID)
 
 	if err != nil {
 		return users.NewAccountError("could not update user info")
@@ -837,13 +837,13 @@ func (mydb *MySQLUserDB) SetUserInfo(user *users.AuthUser,
 // 	return mydb.SetEmailAddress(publicId, address)
 // }
 
-func (mydb *MySQLUserDB) SetEmailAddress(user *users.AuthUser, address *mail.Address, adminMode bool) error {
+func (mydb *MySQLUserDB) SetEmailAddress(user *users.User, address *mail.Address, adminMode bool) error {
 
 	if !adminMode && user.IsLocked {
 		return fmt.Errorf("account is locked and cannot be edited")
 	}
 
-	_, err := mydb.db.Exec(SetEmailSql, address.Address, user.Id)
+	_, err := mydb.db.Exec(SetEmailSql, address.Address, user.ID)
 
 	if err != nil {
 		return fmt.Errorf("could not update email address")
@@ -852,13 +852,13 @@ func (mydb *MySQLUserDB) SetEmailAddress(user *users.AuthUser, address *mail.Add
 	return err
 }
 
-func (mydb *MySQLUserDB) SetUserRoles(user *users.AuthUser, groups []string, adminMode bool) error {
+func (mydb *MySQLUserDB) SetUserRoles(user *users.User, groups []string, adminMode bool) error {
 	if !adminMode && user.IsLocked {
 		return fmt.Errorf("account is locked and cannot be edited")
 	}
 
 	// remove existing roles,
-	_, err := mydb.db.Exec(DeleteRolesSql, user.Id)
+	_, err := mydb.db.Exec(DeleteRolesSql, user.ID)
 
 	if err != nil {
 		return err
@@ -881,12 +881,12 @@ func (mydb *MySQLUserDB) SetUserRoles(user *users.AuthUser, groups []string, adm
 	return nil
 }
 
-func (mydb *MySQLUserDB) AddUserToGroup(user *users.AuthUser, group *users.RBACGroup, adminMode bool) error {
+func (mydb *MySQLUserDB) AddUserToGroup(user *users.User, group *users.RBACGroup, adminMode bool) error {
 	if !adminMode && user.IsLocked {
 		return fmt.Errorf("account is locked and cannot be edited")
 	}
 
-	_, err := mydb.db.Exec(InsertUserRoleSql, user.Id, group.Id)
+	_, err := mydb.db.Exec(InsertUserRoleSql, user.ID, group.Id)
 
 	if err != nil {
 		return err
@@ -895,14 +895,14 @@ func (mydb *MySQLUserDB) AddUserToGroup(user *users.AuthUser, group *users.RBACG
 	return nil
 }
 
-func (mydb *MySQLUserDB) CreateApiKeyForUser(user *users.AuthUser, adminMode bool) error {
+func (mydb *MySQLUserDB) CreateApiKeyForUser(user *users.User, adminMode bool) error {
 	if !adminMode && user.IsLocked {
 		return fmt.Errorf("account is locked and cannot be edited")
 	}
 
 	uuid := uuid.NewV7()
 
-	_, err := mydb.db.Exec(InsertApiKeySql, user.Id, uuid)
+	_, err := mydb.db.Exec(InsertApiKeySql, user.ID, uuid)
 
 	if err != nil {
 		return err
@@ -917,7 +917,7 @@ func (mydb *MySQLUserDB) CreateApiKeyForUser(user *users.AuthUser, adminMode boo
 // 	return err
 // }
 
-func (mydb *MySQLUserDB) CreateUserFromSignup(user *users.UserBodyReq) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) CreateUserFromSignup(user *users.UserBodyReq) (*users.User, error) {
 	email, err := mail.ParseAddress(user.Email)
 
 	log.Debug().Msgf("aha %v", email)
@@ -939,7 +939,7 @@ func (mydb *MySQLUserDB) CreateUserFromSignup(user *users.UserBodyReq) (*users.A
 
 // Gets the user info from the database and auto creates user if
 // user does not exist since we Auth0 has authenticated them
-func (mydb *MySQLUserDB) CreateUserFromOAuth2(email *mail.Address, name string, pictureUrl string, authProvider string) (*users.AuthUser, error) {
+func (mydb *MySQLUserDB) CreateUserFromOAuth2(email *mail.Address, name string, pictureUrl string, authProvider string) (*users.User, error) {
 	//authUser, err := mydb.FindUserByEmail(email)
 
 	//if err == nil {
@@ -955,7 +955,7 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *mail.Address, userName string
 	password string,
 	name string,
 	emailIsVerified bool,
-	authProvider string) (*users.AuthUser, error) {
+	authProvider string) (*users.User, error) {
 	err := users.CheckPassword(password)
 
 	if err != nil {
@@ -986,7 +986,7 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *mail.Address, userName string
 		}
 
 		// ensure user is the updated version
-		return mydb.FindUserById(authUser.Id)
+		return mydb.FindUserById(authUser.ID)
 	}
 
 	// try to create user if user does not exist
@@ -1059,5 +1059,5 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *mail.Address, userName string
 	}
 
 	// return the updated version
-	return mydb.FindUserById(authUser.Id)
+	return mydb.FindUserById(authUser.ID)
 }

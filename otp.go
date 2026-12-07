@@ -55,12 +55,12 @@ var (
 )
 
 // Only to be used for database update events.
-func CreateOTP(user *AuthUser) string {
+func CreateOTP(user *User) string {
 	return HashPassword(strconv.FormatInt(user.UpdatedAt.UnixNano(), 10))
 
 }
 
-func CheckOTPValid(user *AuthUser, otp string) error {
+func CheckOTPValid(user *User, otp string) error {
 	err := CheckPasswordsMatch(otp, strconv.FormatInt(user.UpdatedAt.UnixNano(), 10))
 
 	if err != nil {

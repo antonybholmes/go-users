@@ -27,7 +27,7 @@ type Validator struct {
 	c           *gin.Context
 	Address     *mail.Address
 	UserBodyReq *users.UserBodyReq
-	AuthUser    *users.AuthUser
+	AuthUser    *users.User
 	Claims      *token.AuthUserJwtClaims
 	Page        *sysdb.RecordPage
 }
@@ -134,7 +134,7 @@ func (v *Validator) LoadAuthUserFromId() *Validator {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserById(v.UserBodyReq.Id)
+	authUser, err := v.UserDB.FindUserById(v.UserBodyReq.ID)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist

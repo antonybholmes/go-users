@@ -13,11 +13,11 @@ import (
 )
 
 type SessionInfo struct {
-	AuthUser  *users.AuthUser `json:"user"`
-	CreatedAt string          `json:"createdAt"`
-	ExpiresAt string          `json:"expiresAt"`
-	CsrfToken string          `json:"csrfToken"`
-	IsValid   bool            `json:"valid"`
+	AuthUser  *users.User `json:"user"`
+	CreatedAt string      `json:"createdAt"`
+	ExpiresAt string      `json:"expiresAt"`
+	CsrfToken string      `json:"csrfToken"`
+	IsValid   bool        `json:"valid"`
 }
 
 var (
@@ -51,7 +51,7 @@ func ReadSessionInfo(c *gin.Context, session sessions.Session) (*SessionInfo, er
 		return nil, errors.New("session user data is nil")
 	}
 
-	var user users.AuthUser
+	var user users.User
 
 	if err := json.Unmarshal([]byte(userData.(string)), &user); err != nil {
 		return nil, err
