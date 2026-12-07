@@ -6,7 +6,6 @@ import (
 
 	"github.com/antonybholmes/go-sys/db"
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users/aws"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -85,14 +84,13 @@ func (s *UserS3DBStore) FindBucket(ctx context.Context, id string) (*S3Bucket, e
 
 func (s *UserS3DBStore) InsertObject(ctx context.Context, bucket *S3Bucket, object *aws.S3Object) error {
 	return db.RunTx(ctx, s.Pool, func(ctx context.Context, tx pgx.Tx) error {
-		return InsertObjectTx(ctx, tx, bucket, object)
+		return InsertS3ObjectTx(ctx, tx, bucket, object)
 	})
 
 }
 
 // Transactional version of InsertBucket that uses an existing transaction.
 func InsertBucketTx(ctx context.Context, tx pgx.Tx, name string) (*S3Bucket, error) {
-	log.Debug().Msgf("Inserting bucket:  %s", InsertBucketSql)
 
 	args := pgx.NamedArgs{
 		"name": name,
@@ -110,7 +108,7 @@ func InsertBucketTx(ctx context.Context, tx pgx.Tx, name string) (*S3Bucket, err
 }
 
 // Insert a record for an s3 object within an existing transaction.
-func InsertObjectTx(ctx context.Context, tx pgx.Tx, bucket *S3Bucket, object *aws.S3Object) error {
+func InsertS3ObjectTx(ctx context.Context, tx pgx.Tx, bucket *S3Bucket, object *aws.S3Object) error {
 	args := pgx.NamedArgs{
 		"id":           object.ID,
 		"bucket_id":    bucket.ID,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+
 	"os"
 	"path"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	sysfiles "github.com/antonybholmes/go-sys/files"
+	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web/aws"
 )
@@ -63,29 +65,7 @@ func (s *S3ObjectStore) NewS3ObjectFromLocal(key, filepath string, user *users.U
 		return nil, fmt.Errorf("stat local file %s: %w", filepath, err)
 	}
 
-	return s.NewS3Object(key, filepath, user, stat.Size(), file), nil
-}
-
-// Create a new S3 file object that can be uploaded to the S3 file store.
-func (s *S3ObjectStore) NewS3Object(key, filename string, user *users.User, size int64, content io.ReadSeeker) *S3Object {
-	id := uuid.NewV7().String()
-
-	contentType := sysfiles.DetectContentType(filename)
-
-	file := S3Object{
-		User: user,
-		ID:   id,
-		// Role field removed as S3File does not have it.
-		Key:         path.Join(s.Prefix, key),
-		Name:        path.Base(filename),
-		ContentType: contentType,
-		Size:        size,
-		CreatedAt:   time.Now().UTC(),
-		UpdatedAt:   time.Now().UTC(),
-		Content:     content,
-	}
-
-	return &file
+	return NewS3Object(key, filepath, user, stat.Size(), file), nil
 }
 
 func (s *S3ObjectStore) UploadObjects(ctx context.Context, files []*S3Object) error {
@@ -138,9 +118,19 @@ func (s *S3ObjectStore) DownloadFile(ctx context.Context,
 
 	key := path.Join(s.Prefix, object.Key)
 
+	log.Debug().
+		Str("key", key).
+		Str("filepath", filepath).
+		Msg("Downloading file from S3")
+
 	if _, err := s.S3Store.DownloadFile(ctx, key, filepath); err != nil {
-		return "", fmt.Errorf("download file %s from S3: %w", object.Key, err)
+		return "", fmt.Errorf("download file %s from S3: %w", key, err)
 	}
+
+	log.Debug().
+		Str("key", key).
+		Str("filepath", filepath).
+		Msg("Downloaded file from S3")
 
 	return filepath, nil
 }
@@ -148,3 +138,25 @@ func (s *S3ObjectStore) DownloadFile(ctx context.Context,
 // func MakeS3Key(id string, prefix string, user *users.User) string {
 // 	return path.Join("users", user.ID, prefix, id)
 // }
+
+// Create a new S3 file object that can be uploaded to the S3 file store.
+func NewS3Object(key, filename string, user *users.User, size int64, content io.ReadSeeker) *S3Object {
+	id := uuid.NewV7().String()
+
+	contentType := sysfiles.DetectContentType(filename)
+
+	file := S3Object{
+		User: user,
+		ID:   id,
+		// Role field removed as S3File does not have it.
+		Key:         key,
+		Name:        path.Base(filename),
+		ContentType: contentType,
+		Size:        size,
+		CreatedAt:   time.Now().UTC(),
+		UpdatedAt:   time.Now().UTC(),
+		Content:     content,
+	}
+
+	return &file
+}
