@@ -1,6 +1,7 @@
 package users
 
 import (
+	"context"
 	"fmt"
 	"net/mail"
 	"regexp"
@@ -64,72 +65,72 @@ type (
 	}
 
 	UserDB interface {
-		NumUsers() (int, error)
+		NumUsers(ctx context.Context) (int, error)
 
-		Users(records int, offset int) ([]*User, error)
+		Users(ctx context.Context, records int, offset int) ([]*User, error)
 
-		DeleteUser(publicId string) error
+		DeleteUser(ctx context.Context, publicId string) error
 
 		// find a user by their email address, returns
 		// an error if not found
-		FindUserByEmail(email *mail.Address) (*User, error)
+		FindUserByEmail(ctx context.Context, email *mail.Address) (*User, error)
 
-		FindUserByUsername(username string) (*User, error)
+		FindUserByUsername(ctx context.Context, username string) (*User, error)
 
 		// Find user by their uuid (public ID)
-		FindUserById(id string) (*User, error)
+		FindUserById(ctx context.Context, id string) (*User, error)
 
-		FindUserByApiKey(key string) (*User, error)
+		FindUserByApiKey(ctx context.Context, key string) (*User, error)
 
-		Roles() ([]*RBACRole, error)
-		Groups() ([]*RBACGroup, error)
+		Roles(ctx context.Context) ([]*RBACRole, error)
+		Groups(ctx context.Context) ([]*RBACGroup, error)
 
-		FindRoleByName(name string) (*RBACRole, error)
-		FindGroupById(id string) (*RBACGroup, error)
-		FindGroupByName(name string) (*RBACGroup, error)
+		FindRoleByName(ctx context.Context, name string) (*RBACRole, error)
+		FindGroupById(ctx context.Context, id string) (*RBACGroup, error)
+		FindGroupByName(ctx context.Context, name string) (*RBACGroup, error)
 
 		// Mark a user's email as verified
-		SetEmailIsVerified(user *User) (*time.Time, error)
+		SetEmailIsVerified(ctx context.Context, user *User) (*time.Time, error)
 
 		// change a user's username. AdminMode allows changing other users' usernames
 		// and bypasses certain checks and is for use by administrators only.
-		SetUsername(user *User, username string, adminMode bool) (string, error)
+		SetUsername(ctx context.Context, user *User, username string, adminMode bool) (string, error)
 
 		// change a user's password
-		SetPassword(user *User, password string, adminMode bool) (string, error)
+		SetPassword(ctx context.Context, user *User, password string, adminMode bool) (string, error)
 
 		// update user info
-		SetUserInfo(user *User,
+		SetUserInfo(ctx context.Context, user *User,
 			username string,
 			name string,
 			adminMode bool) error
 
 		// change a user's email address
-		SetEmailAddress(user *User, address *mail.Address, adminMode bool) error
+		SetEmailAddress(ctx context.Context, user *User, address *mail.Address, adminMode bool) error
 
-		SetPictureUrl(user *User, pictureUrl string, adminMode bool) error
+		SetPictureUrl(ctx context.Context, user *User, pictureUrl string, adminMode bool) error
 
 		// set a user's groups
-		SetUserGroups(user *User, groups []string, adminMode bool) error
+		SetUserGroups(ctx context.Context, user *User, groups []string, adminMode bool) error
 
 		// add a group to a user
-		AddUserToGroup(user *User, group *RBACGroup, adminMode bool) error
+		AddUserToGroup(ctx context.Context, user *User, group *RBACGroup, adminMode bool) error
 
 		// create a new api key for a user, adminMode allows creating keys for other users
-		CreateApiKeyForUser(user *User, adminMode bool) error
+		CreateApiKeyForUser(ctx context.Context, user *User, adminMode bool) error
 
-		CreateUserFromSignup(user *UserBodyReq) (*User, error)
+		CreateUserFromSignup(ctx context.Context, user *UserBodyReq) (*User, error)
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
-		CreateUserFromOAuth2(email *mail.Address,
+		CreateUserFromOAuth2(ctx context.Context, email *mail.Address,
 			name string,
 			pictureUrl string,
 			authProvider string) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
-		CreateOrUpdateUser(email *mail.Address,
+		CreateOrUpdateUser(ctx context.Context, email *mail.Address,
 			userName string,
 			password string,
 			name string,
@@ -138,7 +139,7 @@ type (
 			authProvider string,
 			adminMode bool) (*User, error)
 
-		CreateUser(email *mail.Address,
+		CreateUser(ctx context.Context, email *mail.Address,
 			userName string,
 			password string,
 			name string,

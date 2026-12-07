@@ -134,7 +134,7 @@ func (v *Validator) LoadAuthUserFromId() *Validator {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserById(v.UserBodyReq.ID)
+	authUser, err := v.UserDB.FindUserById(v.c.Request.Context(), v.UserBodyReq.ID)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -153,7 +153,7 @@ func (v *Validator) LoadAuthUserFromEmail() *Validator {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserByEmail(v.Address)
+	authUser, err := v.UserDB.FindUserByEmail(v.c.Request.Context(), v.Address)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -172,7 +172,7 @@ func (v *Validator) LoadAuthUserFromUsername() *Validator {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserByUsername(v.UserBodyReq.Username)
+	authUser, err := v.UserDB.FindUserByUsername(v.c.Request.Context(), v.UserBodyReq.Username)
 
 	//log.Debug().Msgf("beep2 %s", authUser.Username)
 
@@ -267,7 +267,7 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserById(v.Claims.Subject)
+	authUser, err := v.UserDB.FindUserById(v.c.Request.Context(), v.Claims.Subject)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
