@@ -99,7 +99,10 @@ func NewDefaultOTP(rdb *redis.Client) *OTP {
 
 // NewOTP creates a new OTP manager with the given Redis client, TTL and rate limit settings. Global rate limit
 // refers to the total number of OTPs that can be sent across all email addresses
-func NewOTP(rdb *redis.Client, ttl time.Duration, rateLimit RateLimit, globalRateLimit GlobalRateLimit) *OTP {
+func NewOTP(rdb *redis.Client,
+	ttl time.Duration,
+	rateLimit RateLimit,
+	globalRateLimit GlobalRateLimit) *OTP {
 	return &OTP{
 		Context:         context.Background(),
 		RedisClient:     rdb,
@@ -314,8 +317,6 @@ func (otp *OTP) RateLimitForOTPValidationExceeded(email string) error {
 }
 
 func Generate6DigitOTP() (string, error) {
-	//max := big.NewInt(1000000) // 6 digits: 000000 - 999999
-
 	n, err := rand.Int(rand.Reader, Otp6MaxNum)
 
 	if err != nil {
@@ -327,8 +328,6 @@ func Generate6DigitOTP() (string, error) {
 }
 
 func Generate8DigitOTP() (string, error) {
-	//max := big.NewInt(1000000) // 6 digits: 000000 - 999999
-
 	n, err := rand.Int(rand.Reader, Otp8MaxNum)
 
 	if err != nil {

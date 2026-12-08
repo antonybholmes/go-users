@@ -2,36 +2,6 @@ package users
 
 import "github.com/antonybholmes/go-web"
 
-// type PasswordlessLogin struct {
-// 	Username string `json:"username" `
-// 	UrlCallbackReq
-// }
-
-// type EmailPasswordLoginReq struct {
-// 	Email    string `json:"email"`
-// 	Password string `json:"password"`
-// 	UrlCallbackReq
-// }
-
-// type UsernamePasswordLoginReq struct {
-// 	Username string `json:"username"`
-// 	Password string `json:"password"`
-// 	UrlCallbackReq
-// }
-
-// type PasswordLoginReq struct {
-// 	Password string `json:"password"`
-// 	UrlCallbackReq
-// }
-
-// type PasswordResetReq struct {
-// 	Password string `json:"password"`
-// }
-
-// type UsernameReq struct {
-// 	Username string `json:"username"`
-// }
-
 type (
 	NewPasswordReq struct {
 		Password    string `json:"password"`

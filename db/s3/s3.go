@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/antonybholmes/go-sys/db"
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users/aws"
 	"github.com/jackc/pgx/v5"
@@ -55,7 +54,9 @@ func NewUserS3DBStore(pool *pgxpool.Pool) *UserS3DBStore {
 func (s *UserS3DBStore) InsertBucket(ctx context.Context, name string) (*S3Bucket, error) {
 	var bucket *S3Bucket = nil
 
-	err := db.RunTx(ctx, s.Pool, func(ctx context.Context, tx pgx.Tx) error {
+	txRun := sysdb.NewTxRun(s.Pool)
+
+	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		b, err := InsertBucketTx(ctx, tx, name)
 
 		// If no error assign the returned bucket to the outer variable.
@@ -64,10 +65,12 @@ func (s *UserS3DBStore) InsertBucket(ctx context.Context, name string) (*S3Bucke
 		}
 
 		return err
-	})
+	}); err != nil {
+		return nil, err
+	}
 
 	// Once inserted, return the bucket.
-	return bucket, err
+	return bucket, nil
 }
 
 func (s *UserS3DBStore) FindBucket(ctx context.Context, id string) (*S3Bucket, error) {
@@ -83,10 +86,12 @@ func (s *UserS3DBStore) FindBucket(ctx context.Context, id string) (*S3Bucket, e
 }
 
 func (s *UserS3DBStore) InsertObject(ctx context.Context, bucket *S3Bucket, object *aws.S3Object) error {
-	return db.RunTx(ctx, s.Pool, func(ctx context.Context, tx pgx.Tx) error {
-		return InsertS3ObjectTx(ctx, tx, bucket, object)
-	})
+	txRun := sysdb.NewTxRun(s.Pool)
 
+	return txRun.RunTx(ctx,
+		func(ctx context.Context, tx pgx.Tx) error {
+			return InsertS3ObjectTx(ctx, tx, bucket, object)
+		})
 }
 
 // Transactional version of InsertBucket that uses an existing transaction.

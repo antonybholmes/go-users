@@ -16,19 +16,10 @@ import (
 
 type (
 	JwtInfo struct {
-		UserId string `json:"userId"`
-		//Name  string `json:"name"`
-		Type string `json:"type"`
-		//IpAddr  string `json:"ipAddr"`
+		UserId  string `json:"userId"`
+		Type    string `json:"type"`
 		Expires string `json:"expires"`
 	}
-
-	// User struct {
-	// 	Email     string `db:"email"`
-	// 	UserName  string `db:"username"`
-	// 	FirstName string `db:"first_name"`
-	// 	LastName  string `db:"last_name"`
-	// }
 
 	AuthProvider struct {
 		UpdatedAt *time.Time `json:"updatedAt"`
@@ -41,12 +32,6 @@ type (
 		AuthProvider *AuthProvider `json:"authProvider"`
 		Id           string        `json:"id"`
 	}
-
-	// PublicKey struct {
-	// 	Id   string `json:"id"`
-	// 	Name string `json:"name"`
-	// 	Key  string `json:"key"`
-	// }
 
 	User struct {
 		CreatedAt       *time.Time      `json:"createdAt,omitempty"`
@@ -94,10 +79,16 @@ type (
 
 		// change a user's username. AdminMode allows changing other users' usernames
 		// and bypasses certain checks and is for use by administrators only.
-		SetUsername(ctx context.Context, user *User, username string, adminMode bool) (string, error)
+		SetUsername(ctx context.Context,
+			user *User,
+			username string,
+			adminMode bool) (string, error)
 
 		// change a user's password
-		SetPassword(ctx context.Context, user *User, password string, adminMode bool) (string, error)
+		SetPassword(ctx context.Context,
+			user *User,
+			password string,
+			adminMode bool) (string, error)
 
 		// update user info
 		SetUserInfo(ctx context.Context, user *User,
@@ -106,15 +97,26 @@ type (
 			adminMode bool) error
 
 		// change a user's email address
-		SetEmailAddress(ctx context.Context, user *User, address *mail.Address, adminMode bool) error
+		SetEmailAddress(ctx context.Context,
+			user *User,
+			address *mail.Address,
+			adminMode bool) error
 
-		SetPictureUrl(ctx context.Context, user *User, pictureUrl string, adminMode bool) error
+		SetPictureUrl(ctx context.Context,
+			user *User,
+			pictureUrl string,
+			adminMode bool) error
 
 		// set a user's groups
-		SetUserGroups(ctx context.Context, user *User, groups []string, adminMode bool) error
+		SetUserGroups(ctx context.Context,
+			user *User,
+			groups []string,
+			adminMode bool) error
 
 		// add a group to a user
-		AddUserToGroup(ctx context.Context, user *User, group *RBACGroup, adminMode bool) error
+		AddUserToGroup(ctx context.Context, user *User,
+			group *RBACGroup,
+			adminMode bool) error
 
 		// create a new api key for a user, adminMode allows creating keys for other users
 		CreateApiKeyForUser(ctx context.Context, user *User, adminMode bool) error
