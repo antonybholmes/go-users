@@ -31,14 +31,6 @@ func JwtAuth0Middleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 
 		claims := token.Auth0TokenClaims{}
 
-		//log.Debug().Msgf("token %s", tokenString)
-
-		// Parse the JWT
-		// _, err = jwt.ParseWithClaims(tokenString, &claims, func(token *jwt.Token) (interface{}, error) {
-		// 	// Return the secret key for verifying the token
-		// 	return consts.JWT_AUTH0_RSA_PUBLIC_KEY, nil
-		// })
-
 		err = claimsParser.Parse(tokenString, &claims)
 
 		if err != nil {
@@ -67,12 +59,6 @@ func JwtClerkMiddleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 		}
 
 		claims := token.ClerkTokenClaims{}
-
-		// Parse the JWT
-		// _, err = jwt.ParseWithClaims(tokenString, &claims, func(token *jwt.Token) (interface{}, error) {
-		// 	// Return the secret key for verifying the token
-		// 	return consts.JWT_AUTH0_RSA_PUBLIC_KEY, nil
-		// })
 
 		err = claimsParser.Parse(tokenString, &claims)
 
@@ -107,12 +93,6 @@ func JwtSupabaseMiddleware(secret string) gin.HandlerFunc {
 		claims := token.SupabaseTokenClaims{}
 
 		log.Debug().Msgf("token %s", tokenString)
-
-		// Parse the JWT
-		// _, err = jwt.ParseWithClaims(tokenString, &claims, func(token *jwt.Token) (interface{}, error) {
-		// 	// Return the secret key for verifying the token
-		// 	return consts.JWT_AUTH0_RSA_PUBLIC_KEY, nil
-		// })
 
 		err = claimsParser.Parse(tokenString, &claims)
 
