@@ -125,14 +125,16 @@ type (
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
-		CreateUserFromOAuth2(ctx context.Context, email *mail.Address,
+		CreateUserFromOAuth2(ctx context.Context,
+			email *mail.Address,
 			name string,
 			pictureUrl string,
 			authProvider string) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
-		CreateOrUpdateUser(ctx context.Context, email *mail.Address,
+		CreateOrUpdateUser(ctx context.Context,
+			email *mail.Address,
 			userName string,
 			password string,
 			name string,
@@ -141,7 +143,8 @@ type (
 			authProvider string,
 			adminMode bool) (*User, error)
 
-		CreateUser(ctx context.Context, email *mail.Address,
+		CreateUser(ctx context.Context,
+			email *mail.Address,
 			userName string,
 			password string,
 			name string,
@@ -338,11 +341,6 @@ func CheckName(name string) error {
 	if NameRegex.MatchString(name) || EmailRegex.MatchString(name) {
 		return nil
 	}
-
-	// if not valid email address throw error
-	// if !isEmail {
-	// 	return NewAccountError(fmt.Sprintf("name %s is not a valid email address", name))
-	// }
 
 	// asssume it's meant to be a personal name
 	return NewAccountError(name + " is not a valid name")
