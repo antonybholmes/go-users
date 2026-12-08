@@ -17,19 +17,6 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// func matchesWildcardRule(rulePath, actualPath string) bool {
-// 	if strings.HasSuffix(rulePath, "/*") {
-// 		prefix := strings.TrimSuffix(rulePath, "/*")
-// 		return strings.HasPrefix(actualPath, prefix)
-// 	}
-// 	return rulePath == actualPath
-// }
-
-// const (
-// 	MATCH_TYPE_EXACT    = "exact"
-// 	MATCH_TYPE_WILDCARD = "wildcard"
-// )
-
 type (
 	MethodType string
 
