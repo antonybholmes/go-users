@@ -102,12 +102,14 @@ const (
 	TokenTypeAccess        TokenType = "access"
 	TokenTypeUpdate        TokenType = "update"
 	TokenTypeOTP           TokenType = "otp"
+
 	// returns session info such as user and is not used for
 	// any type of auth
 	TokenTypeSession TokenType = "session"
 
-	JwtClaimSep = " "
-	EmailClaim  = "https://edb.rdf-lab.org/email"
+	EmailClaim = "https://edb.rdf-lab.org/email"
+
+	//JwtClaimSep = " "
 
 	PermissionsVersion = 1
 )
@@ -161,9 +163,9 @@ func ParseToken(c *gin.Context) (string, error) {
 
 // Claims are space separated strings to match
 // the scope spec and reduce jwt complexity
-func MakeClaim(claims []string) string {
-	return strings.Join(claims, JwtClaimSep)
-}
+// func MakeClaim(claims []string) string {
+// 	return strings.Join(claims, JwtClaimSep)
+// }
 
 func makeDefaultClaimsWithTTL(sub string, aud jwt.ClaimStrings, ttl time.Duration) jwt.RegisteredClaims {
 	return jwt.RegisteredClaims{Subject: sub, Audience: aud, ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl))}
