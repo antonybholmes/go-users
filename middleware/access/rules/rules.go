@@ -62,7 +62,6 @@ type (
 	}
 
 	RuleEngine struct {
-		//rules map[string]map[string]map[string]map[string]*sys.StringSet
 		rules         map[string]Rule
 		wildcardRules map[string]map[string]Rule
 	}
@@ -213,8 +212,10 @@ func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 	return nil, fmt.Errorf("no wildcard rules matched for path %s", path)
 }
 
-// Get the rules for a given method, path and token. This is the core function that checks for matching rules based on the request and token info.
-// It first checks for exact path matches and if no rules are found, it returns an error.
+// Get the rules for a given method, path and token. This is the core function
+// that checks for matching rules based on the request and token info.
+// It first checks for exact path matches and if no rules are found,
+// it returns an error.
 func (re *RuleEngine) getPermissionsFromExactPath(path string,
 	method MethodType,
 	authUserClaims *token.AuthUserJwtClaims,
@@ -276,13 +277,6 @@ func (re *RuleEngine) IsAccessAllowed(path string, method MethodType, token *tok
 	if len(userPermissions) == 0 {
 		return NewAccessRuleError("no matching roles")
 	}
-
-	// for _, rule := range matchingRules {
-	// 	// Check if any of the user's roles match the rule's roles
-	// 	if rule.Roles.Contains(roleSet) {
-	// 		return nil
-	// 	}
-	// }
 
 	log.Debug().Msgf("Access allowed for permissions %v", userPermissions)
 	return nil
