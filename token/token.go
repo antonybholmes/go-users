@@ -35,13 +35,13 @@ type (
 	AuthUserJwtClaims struct {
 		jwt.RegisteredClaims
 		Email              string   `json:"email,omitempty"`
-		Data               string   `json:"data,omitempty"`
+		Data               string   `json:"dat,omitempty"`
 		OneTimePasscode    string   `json:"otp,omitempty"`
 		Url                string   `json:"url,omitempty"`
-		Type               string   `json:"t"`
-		Scope              []string `json:"scope,omitempty"`
-		Permissions        []string `json:"p,omitempty"`
-		PermissionsVersion int      `json:"pv,omitempty"`
+		Type               string   `json:"typ"`
+		Scope              []string `json:"sco,omitempty"`
+		Permissions        []string `json:"per,omitempty"`
+		PermissionsVersion int      `json:"pev,omitempty"`
 	}
 
 	Auth0TokenClaims struct {
