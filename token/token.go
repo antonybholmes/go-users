@@ -94,18 +94,18 @@ type (
 )
 
 const (
-	TokenTypeVerifyEmail   TokenType = "verify_email"
-	TokenTypePasswordless  TokenType = "passwordless"
-	TokenTypeResetPassword TokenType = "reset_password"
-	TokenTypeChangeEmail   TokenType = "change_email"
-	TokenTypeRefresh       TokenType = "refresh"
-	TokenTypeAccess        TokenType = "access"
-	TokenTypeUpdate        TokenType = "update"
+	TokenTypeVerifyEmail   TokenType = "ver"
+	TokenTypePasswordless  TokenType = "pls"
+	TokenTypeResetPassword TokenType = "rst"
+	TokenTypeChangeEmail   TokenType = "cha"
+	TokenTypeRefresh       TokenType = "ref"
+	TokenTypeAccess        TokenType = "acc"
+	TokenTypeUpdate        TokenType = "upd"
 	TokenTypeOTP           TokenType = "otp"
 
 	// returns session info such as user and is not used for
 	// any type of auth
-	TokenTypeSession TokenType = "session"
+	TokenTypeSession TokenType = "ses"
 
 	EmailClaim = "https://edb.rdf-lab.org/email"
 
