@@ -461,6 +461,10 @@ func (mydb *MySQLUserDB) UserApiKeys(user *users.User) ([]string, error) {
 		keys = append(keys, key)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	return keys, nil
 }
 
@@ -538,41 +542,12 @@ func (mydb *MySQLUserDB) UserGroups(user *users.User) ([]*users.RBACGroup, error
 
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	return groups, nil
 }
-
-// func (mydb *MySQLUserDB) PermissionList(user *auth.AuthUser) ([]string, error) {
-
-// 	permissions, err := mydb.Permissions(user)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	ret := make([]string, len(permissions))
-
-// 	for pi, permission := range permissions {
-// 		ret[pi] = permission.Name
-// 	}
-
-// 	return ret, nil
-
-// }
-
-// func (mydb *mydb) Query(query string, args ...any) (*sql.Rows, error) {
-// 	return mydb.db.Query(query, args...)
-// }
-
-// func (mydb *mydb) QueryRow(query string, args ...any) *sql.Row {
-// 	db, err := sql.Open("sqlite3", mydb.file) //not clear on what is needed for the user and password
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	defer db.Close()
-// 	return mydb.db.QueryRow(query, args...)
-// }
 
 func (mydb *MySQLUserDB) Groups() ([]*users.RBACGroup, error) {
 
@@ -597,6 +572,10 @@ func (mydb *MySQLUserDB) Groups() ([]*users.RBACGroup, error) {
 		}
 
 		groups = append(groups, &group)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return groups, nil
@@ -625,6 +604,10 @@ func (mydb *MySQLUserDB) Roles() ([]*users.RBACRole, error) {
 		}
 
 		roles = append(roles, &role)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return roles, nil
@@ -673,33 +656,6 @@ func (mydb *MySQLUserDB) FindRoleByName(name string) (*users.RBACRole, error) {
 	return &role, err
 }
 
-// func (mydb *MySQLUserDB) Permissions(user *users.AuthUser) ([]*users.Permission, error) {
-
-// 	rows, err := mydb.db.Query(PermissionsSql, user.Id)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	defer rows.Close()
-
-// 	permissions := make([]*users.Permission, 0, 10)
-
-// 	for rows.Next() {
-// 		var permission users	.Permission
-
-// 		err := rows.Scan(&permission.Id, &permission.PublicId, &permission.Name, &permission.Description)
-
-// 		if err != nil {
-// 			return nil, err
-// 		}
-
-// 		permissions = append(permissions, &permission)
-// 	}
-
-// 	return permissions, nil
-// }
-
 func (mydb *MySQLUserDB) SetIsVerified(userId string) error {
 
 	_, err := mydb.db.Exec(SetEmailVerifiedSql, userId)
@@ -707,12 +663,6 @@ func (mydb *MySQLUserDB) SetIsVerified(userId string) error {
 	if err != nil {
 		return err
 	}
-
-	// _, err = mydb.setOtpStmt.Exec("", userId)
-
-	// if err != nil {
-	// 	return false
-	// }
 
 	return nil
 }
@@ -738,61 +688,6 @@ func (mydb *MySQLUserDB) SetPassword(user *users.User, password string) error {
 
 	return nil
 }
-
-// func (mydb *mydb) SetUsername(publicId string, username string) error {
-
-// 	err := CheckUsername(username)
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	db, err := mydb.NewConn()
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	defer db.Close()
-
-// 	_, err = db.Exec(SET_USERNAME_SQL, username, publicId)
-
-// 	if err != nil {
-// 		return fmt.Errorf("could not update username")
-// 	}
-
-// 	return err
-// }
-
-// func (mydb *mydb) SetName(publicId string, firstName string, lastName string) error {
-// 	err := CheckName(firstName)
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	err = CheckName(lastName)
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	db, err := mydb.NewConn()
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	defer db.Close()
-
-// 	_, err = db.Exec(SET_NAME_SQL, publicId, firstName, lastName)
-
-// 	if err != nil {
-// 		return fmt.Errorf("could not update name")
-// 	}
-
-// 	return err
-// }
 
 func (mydb *MySQLUserDB) SetUserInfo(user *users.User,
 	username string,
@@ -826,16 +721,6 @@ func (mydb *MySQLUserDB) SetUserInfo(user *users.User,
 
 	return nil
 }
-
-// func (mydb *mydb) SetEmail(publicId string, email string) error {
-// 	address, err := mail.ParseAddress(email)
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	return mydb.SetEmailAddress(publicId, address)
-// }
 
 func (mydb *MySQLUserDB) SetEmailAddress(user *users.User, address *mail.Address, adminMode bool) error {
 
@@ -911,12 +796,6 @@ func (mydb *MySQLUserDB) CreateApiKeyForUser(user *users.User, adminMode bool) e
 	return nil
 }
 
-// func (mydb *mydb) SetOtp(userId string, otp string) error {
-// 	_, err := mydb.setOtpStmt.Exec(otp, userId)
-
-// 	return err
-// }
-
 func (mydb *MySQLUserDB) CreateUserFromSignup(user *users.UserBodyReq) (*users.User, error) {
 	email, err := mail.ParseAddress(user.Email)
 
@@ -940,11 +819,6 @@ func (mydb *MySQLUserDB) CreateUserFromSignup(user *users.UserBodyReq) (*users.U
 // Gets the user info from the database and auto creates user if
 // user does not exist since we Auth0 has authenticated them
 func (mydb *MySQLUserDB) CreateUserFromOAuth2(email *mail.Address, name string, pictureUrl string, authProvider string) (*users.User, error) {
-	//authUser, err := mydb.FindUserByEmail(email)
-
-	//if err == nil {
-	//	return authUser, nil
-	//}
 
 	// user does not exist so create
 	return mydb.CreateOrUpdateUser(email, email.Address, "", name, true, authProvider)
@@ -1032,13 +906,6 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *mail.Address, userName string
 	if err != nil {
 		return nil, err
 	}
-
-	// Give user standard role and ability to login
-	// err = mydb.AddUserToGroup(authUser, auth.GroupUser, true)
-
-	// if err != nil {
-	// 	return nil, err
-	// }
 
 	group, err := mydb.FindGroupByName(users.GroupLogin)
 

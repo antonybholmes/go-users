@@ -115,49 +115,9 @@ func JWTIsSpecificTokenTypeMiddleware(tokenType token.TokenType,
 
 }
 
-// func JWTIsSpecificTypeMiddleware(tokenType string) gin.HandlerFunc {
-// 	return func(c *gin.Context) {
-// 		log.Debug().Msgf("Handler: %s", c.FullPath())
-
-// 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *token.AuthUserJwtClaims) {
-
-// 			if claims.Type != tokenType {
-// 				web.ForbiddenResp(c, fmt.Errorf("wrong token type: %s, should be %s", claims.Type, tokenType))
-
-// 				return
-// 			}
-
-// 			c.Next()
-// 		})
-// 	}
-// }
-
-// func JwtIsRefreshTokenMiddleware() gin.HandlerFunc {
-// 	return JWTIsSpecificTypeMiddleware(token.TokenTypeRefresh)
-// }
-
-// // make sure the supplied token is an access token
-// func JwtIsAccessTokenMiddleware() gin.HandlerFunc {
-// 	return JWTIsSpecificTypeMiddleware(token.TokenTypeAccess)
-// }
-
-// func JwtIsUpdateTokenMiddleware() gin.HandlerFunc {
-// 	return JWTIsSpecificTypeMiddleware(token.TokenTypeUpdate)
-// }
-
-// func JwtIsVerifyEmailTokenMiddleware() gin.HandlerFunc {
-// 	return JWTIsSpecificTypeMiddleware(token.TokenTypeVerifyEmail)
-// }
-
 func JwtIsAdminMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *token.AuthUserJwtClaims) {
-
-			// if !auth.HasAdminRole(claims.Roles) {
-			// 	web.ForbiddenResp(c, auth.ErrUserIsNotAdmin)
-
-			// 	return
-			// }
 
 			if !users.HasAdminPermission(claims.Permissions) {
 				web.ForbiddenResp(c, users.ErrUserIsNotAdmin)
@@ -174,11 +134,6 @@ func JwtCanSigninMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *token.AuthUserJwtClaims) {
 
-			// if !users.HasWebLoginInRole(claims.Roles) {
-			// 	web.ForbiddenResp(c, users.ErrUserCannotLogin)
-			// 	return
-			// }
-
 			if !users.HasWebLoginPermission(claims.Permissions) {
 				web.ForbiddenResp(c, users.ErrUserCannotLogin)
 				return
@@ -188,28 +143,6 @@ func JwtCanSigninMiddleware() gin.HandlerFunc {
 		})
 	}
 }
-
-// func CSRFMiddleware() gin.HandlerFunc {
-// 	return func(c *gin.Context) {
-// 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodOptions {
-// 			c.Next()
-// 			return
-// 		}
-
-// 		session := sessions.Default(c)
-// 		stored := session.Get(web.SESSION_CSRF_TOKEN)
-// 		received := c.GetHeader(web.HEADER_X_CSRF_TOKEN)
-
-// 		log.Debug().Msgf("stored CSRF token: %v, received CSRF token: %v", stored, received)
-
-// 		if stored == nil || stored != received {
-// 			web.UnauthorizedResp(c, "invalid CSRF token")
-// 			return
-// 		}
-
-// 		c.Next()
-// 	}
-// }
 
 // Gets the JWT user claims from the context. Microservices
 // should expect to find the JWT claims in the user slot.

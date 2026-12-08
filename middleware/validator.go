@@ -115,8 +115,6 @@ func (v *Validator) CheckEmailIsWellFormed() *Validator {
 		return v
 	}
 
-	//address, err := CheckEmailIsWellFormed(validator.Req.Email)
-
 	address, err := mail.ParseAddress(v.UserBodyReq.Email)
 
 	if err != nil {
@@ -143,7 +141,6 @@ func (v *Validator) LoadAuthUserFromId() *Validator {
 	}
 
 	return v
-
 }
 
 func (v *Validator) LoadAuthUserFromEmail() *Validator {
@@ -174,8 +171,6 @@ func (v *Validator) LoadAuthUserFromUsername() *Validator {
 
 	authUser, err := v.UserDB.FindUserByUsername(v.c.Request.Context(), v.UserBodyReq.Username)
 
-	//log.Debug().Msgf("beep2 %s", authUser.Username)
-
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
 	} else {
@@ -183,7 +178,6 @@ func (v *Validator) LoadAuthUserFromUsername() *Validator {
 	}
 
 	return v
-
 }
 
 func (v *Validator) LoadAuthUserFromSession() *Validator {
@@ -333,17 +327,3 @@ func (v *Validator) ParsePaging() *Validator {
 
 	return v
 }
-
-// func ParseSignInRequestBody(c *gin.Context) (*UserBodyReq, error) {
-
-// 	var req UserBodyReq
-
-// 	err := c.ShouldBindJSON(&req)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	return &req, nil
-
-// }

@@ -38,10 +38,6 @@ var (
 	}
 )
 
-//var SESSION_OPT_24H *sessions.Options
-//var SESSION_OPT_30_DAYS *sessions.Options
-//var SESSION_OPT_7_DAYS *sessions.Options
-
 func ReadSessionInfo(c *gin.Context, session sessions.Session) (*SessionInfo, error) {
 	//sess := sessions.Default(c) //.Get(consts.SESSION_NAME, c)
 
@@ -57,13 +53,9 @@ func ReadSessionInfo(c *gin.Context, session sessions.Session) (*SessionInfo, er
 		return nil, err
 	}
 
-	//publicId, _ := sess.Values[SESSION_PUBLICID].(string)
-	//roles, _ := sess.Values[SESSION_ROLES].(string)
 	createdAt, _ := session.Get(web.SessionCreatedAt).(string)
 	expires, _ := session.Get(web.SessionExpiresAt).(string)
 	csrfToken, _ := session.Get(web.SessionCsrfToken).(string)
-
-	//isValid := publicId != ""
 
 	return &SessionInfo{AuthUser: &user,
 			CreatedAt: createdAt,
