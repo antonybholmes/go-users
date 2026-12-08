@@ -13,7 +13,6 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	sysfiles "github.com/antonybholmes/go-sys/files"
 	"github.com/antonybholmes/go-sys/log"
-	"github.com/antonybholmes/go-users"
 	awsweb "github.com/antonybholmes/go-web/aws"
 )
 
@@ -25,9 +24,9 @@ type (
 
 	UserS3DBObject struct {
 		sysdb.UUIDEntity
-		Bucket  *awsweb.S3DBBucket `json:"bucket,omitempty"`
-		User    *users.User        `json:"user,omitempty"`
-		Content io.ReadSeeker      `json:"-"`
+		Bucket  string        `json:"bucket,omitempty"`
+		User    string        `json:"user,omitempty"`
+		Content io.ReadSeeker `json:"-"`
 		// Keys are stripped from public job representations.
 		Key         string `json:"key,omitempty"`
 		ContentType string `json:"contentType"`
@@ -44,7 +43,7 @@ func NewS3ObjectStore(s3Store *awsweb.S3Store, prefix string) *S3ObjectStore {
 
 // NewS3ObjectFromLocal creates a new S3 file object from a local file path.
 // It opens the file, retrieves its size, and prepares it for upload.
-func (s *S3ObjectStore) NewS3ObjectFromLocal(key, filepath string, user *users.User) (*UserS3DBObject, error) {
+func (s *S3ObjectStore) NewS3ObjectFromLocal(key, filepath string) (*UserS3DBObject, error) {
 	file, err := os.Open(filepath)
 	if err != nil {
 		return nil, fmt.Errorf("open local file %s: %w", filepath, err)
@@ -56,7 +55,7 @@ func (s *S3ObjectStore) NewS3ObjectFromLocal(key, filepath string, user *users.U
 		return nil, fmt.Errorf("stat local file %s: %w", filepath, err)
 	}
 
-	return NewS3Object(key, filepath, user, stat.Size(), file), nil
+	return NewS3Object(key, filepath, stat.Size(), file), nil
 }
 
 func (s *S3ObjectStore) UploadObjects(ctx context.Context, files []*UserS3DBObject) error {
@@ -131,14 +130,13 @@ func (s *S3ObjectStore) DownloadFile(ctx context.Context,
 // }
 
 // Create a new S3 file object that can be uploaded to the S3 file store.
-func NewS3Object(key, filename string, user *users.User, size int64, content io.ReadSeeker) *UserS3DBObject {
+func NewS3Object(key, filename string, size int64, content io.ReadSeeker) *UserS3DBObject {
 	id := uuid.NewV7().String()
 
 	contentType := sysfiles.DetectContentType(filename)
 
 	file := UserS3DBObject{
-		User: user,
-		ID:   id,
+		ID: id,
 		// Role field removed as S3File does not have it.
 		Key:         key,
 		Name:        path.Base(filename),

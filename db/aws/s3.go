@@ -14,8 +14,9 @@ import (
 
 type (
 	UserS3DBStore struct {
-		Pool   *pgxpool.Pool
-		Bucket *awsweb.S3Bucket
+		Pool     *pgxpool.Pool
+		Bucket   *awsweb.S3Bucket
+		dbBucket *awsweb.S3DBBucket
 	}
 )
 
@@ -65,17 +66,19 @@ func NewUserS3DBStore(pool *pgxpool.Pool, bucket *awsweb.S3Bucket) *UserS3DBStor
 	}
 }
 
-func (s *UserS3DBStore) InsertBucket(ctx context.Context, bucket *awsweb.S3Bucket) (*awsweb.S3DBBucket, error) {
-	var ret *awsweb.S3DBBucket = nil
+func (s *UserS3DBStore) InsertBucket(ctx context.Context) (*awsweb.S3DBBucket, error) {
+	if s.dbBucket != nil {
+		return s.dbBucket, nil
+	}
 
 	txRun := sysdb.NewTxRun(s.Pool)
 
 	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		b, err := InsertBucketTx(ctx, tx, bucket)
+		b, err := InsertBucketTx(ctx, tx, s.Bucket)
 
 		// If no error assign the returned bucket to the outer variable.
 		if err == nil {
-			ret = b
+			s.dbBucket = b
 		}
 
 		return err
@@ -84,29 +87,52 @@ func (s *UserS3DBStore) InsertBucket(ctx context.Context, bucket *awsweb.S3Bucke
 	}
 
 	// Once inserted, return the bucket.
-	return ret, nil
+	return s.dbBucket, nil
 }
 
-func (s *UserS3DBStore) GetBucket(ctx context.Context, id string) (*awsweb.S3DBBucket, error) {
-	row := s.Pool.QueryRow(ctx, GetBucketSql, pgx.NamedArgs{"id": id})
-	bucket := awsweb.S3DBBucket{}
-	err := row.Scan(&bucket.ID, &bucket.Name, &bucket.DisplayName, &bucket.Region, &bucket.CreatedAt, &bucket.UpdatedAt)
-
-	if err != nil {
-		return nil, fmt.Errorf("find bucket: %w", err)
+func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*awsweb.S3DBBucket, error) {
+	if s.dbBucket != nil {
+		return s.dbBucket, nil
 	}
 
-	return &bucket, nil
+	var err error
+	s.dbBucket, err = InsertBucketTx(ctx, tx, s.Bucket)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// If no error assign the returned bucket to the outer variable.
+	// s.dbBucket is already assigned above, no need to reassign.
+
+	// Once inserted, return the bucket.
+	return s.dbBucket, nil
 }
+
+// func (s *UserS3DBStore) GetBucket(ctx context.Context, id string) (*awsweb.S3DBBucket, error) {
+// 	row := s.Pool.QueryRow(ctx, GetBucketSql, pgx.NamedArgs{"id": id})
+// 	bucket := awsweb.S3DBBucket{}
+// 	err := row.Scan(&bucket.ID, &bucket.Name, &bucket.DisplayName, &bucket.Region, &bucket.CreatedAt, &bucket.UpdatedAt)
+
+// 	if err != nil {
+// 		return nil, fmt.Errorf("find bucket: %w", err)
+// 	}
+
+// 	return &bucket, nil
+// }
 
 func (s *UserS3DBStore) InsertObject(ctx context.Context,
 	user *users.User,
-	bucket *awsweb.S3DBBucket,
 	object *aws.UserS3DBObject) error {
 	txRun := sysdb.NewTxRun(s.Pool)
 
 	return txRun.RunTx(ctx,
 		func(ctx context.Context, tx pgx.Tx) error {
+			bucket, err := s.InsertBucketTx(ctx, tx)
+			if err != nil {
+				return err
+			}
+
 			return InsertS3ObjectTx(ctx, tx, user, bucket, object)
 		})
 }
