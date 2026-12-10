@@ -6,6 +6,7 @@ import (
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	sysfiles "github.com/antonybholmes/go-sys/files"
+	"github.com/antonybholmes/go-users"
 )
 
 type (
@@ -20,15 +21,15 @@ type (
 	// to record actions involving files.
 	UserFile struct {
 		sysdb.UUIDEntity
-		User        uuid.UUID     `json:"user,omitempty"`
-		Filename    string        `json:"filename,omitempty"`
+		User        *users.User   `json:"user"`
+		Filename    string        `json:"filename"`
 		Content     io.ReadSeeker `json:"-"`
 		ContentType string        `json:"contentType"`
 		Size        int64         `json:"bytes"`
 	}
 )
 
-func NewUserFile(user uuid.UUID, filename string, size int64, content io.ReadSeeker) *UserFile {
+func NewUserFile(user *users.User, filename string, size int64, content io.ReadSeeker) *UserFile {
 	id := uuid.NewV7()
 
 	contentType := sysfiles.DetectContentType(filename)

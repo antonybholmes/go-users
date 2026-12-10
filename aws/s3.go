@@ -12,6 +12,7 @@ import (
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/files"
 	awsweb "github.com/antonybholmes/go-web/aws"
 )
@@ -22,10 +23,17 @@ type (
 		Prefix  string
 	}
 
+	UserS3Bucket struct {
+		sysdb.UUIDEntity
+		awsweb.S3Bucket
+		// Shadows UUIDEntity.Name and exposes the bucket name in JSON.
+		Name string `db:"name" json:"name"`
+	}
+
 	UserS3Object struct {
 		sysdb.UUIDEntity
-		File   *files.UserFile
-		Bucket string `json:"bucket,omitempty"`
+		File   *files.UserFile `json:"file,omitempty"`
+		Bucket *UserS3Bucket   `json:"bucket,omitempty"`
 		//User    string        `json:"user,omitempty"`
 		//Content io.ReadSeeker `json:"-"`
 		// Keys are stripped from public job representations.
@@ -34,6 +42,24 @@ type (
 		//Size        int64  `json:"bytes"`
 	}
 )
+
+func NewUserS3Bucket(id uuid.UUID, bucket *awsweb.S3Bucket) (*UserS3Bucket, error) {
+	if bucket == nil {
+		return nil, fmt.Errorf("bucket is nil")
+	}
+
+	userBucket := UserS3Bucket{
+		ID:        id,
+		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
+
+		Name:        bucket.Name,
+		DisplayName: bucket.DisplayName,
+		Region:      bucket.Region,
+	}
+
+	return &userBucket, nil
+}
 
 func NewS3ObjectStore(s3Store *awsweb.S3Store, prefix string) *S3ObjectStore {
 	return &S3ObjectStore{
@@ -44,7 +70,7 @@ func NewS3ObjectStore(s3Store *awsweb.S3Store, prefix string) *S3ObjectStore {
 
 // NewS3ObjectFromLocal creates a new S3 file object from a local file path.
 // It opens the file, retrieves its size, and prepares it for upload.
-func (s *S3ObjectStore) NewS3ObjectFromLocal(user uuid.UUID, key, filepath string) (*UserS3Object, error) {
+func (s *S3ObjectStore) NewS3ObjectFromLocal(user *users.User, key, filepath string) (*UserS3Object, error) {
 	file, err := os.Open(filepath)
 	if err != nil {
 		return nil, fmt.Errorf("open local file %s: %w", filepath, err)

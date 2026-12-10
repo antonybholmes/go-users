@@ -1,4 +1,4 @@
-package aws
+package db
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	sysfiles "github.com/antonybholmes/go-sys/files"
-	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users/files"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,11 +23,11 @@ type (
 
 const (
 	InsertContentTypeSql = `INSERT INTO files.content_types 
-		(name, description)
+		(name)
 		VALUES 
-		(@name, @description)
+		(@name)
 		ON CONFLICT (name) DO UPDATE SET updated_at = NOW()
-		RETURNING id, name, description, content_type, created_at, updated_at`
+		RETURNING id, name, description, created_at, updated_at`
 
 	InsertFileSql = `INSERT INTO files.files 
 		(id, user_id, filename, content_type_id, size_bytes)
@@ -110,21 +110,22 @@ func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*files.Use
 }
 
 func (s *UserFileDBStore) InsertFile(ctx context.Context,
-
-	file *files.UserFile, user *users.User) error {
+	file *files.UserFile,
+) error {
 	txRun := sysdb.NewTxRun(s.Pool)
 
 	return txRun.RunTx(ctx,
 		func(ctx context.Context, tx pgx.Tx) error {
-			return InsertFileTx(ctx, tx, file, user)
+			return InsertFileTx(ctx, tx, file)
 		})
 }
 
 // Insert a file record within an existing transaction.
 func InsertFileTx(ctx context.Context,
 	tx pgx.Tx,
-	file *files.UserFile,
-	user *users.User) error {
+	file *files.UserFile) error {
+
+	log.Debug().Any("fileId", file).Msg("Inserting file")
 
 	contentType, err := InsertContentTypeTx(ctx, tx, file.ContentType)
 	if err != nil {
@@ -133,7 +134,7 @@ func InsertFileTx(ctx context.Context,
 
 	args := pgx.NamedArgs{
 		"id":              file.ID,
-		"user_id":         user.ID,
+		"user_id":         file.User.ID,
 		"filename":        file.Filename,
 		"content_type_id": contentType.ID,
 		"size_bytes":      file.Size,
