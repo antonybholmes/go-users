@@ -1,6 +1,10 @@
 package users
 
-import "github.com/antonybholmes/go-web"
+import (
+	"uuid"
+
+	"github.com/antonybholmes/go-web"
+)
 
 type (
 	NewPasswordReq struct {
@@ -22,18 +26,18 @@ type (
 	// update some of their own info such as name.
 	UserBodyReq struct {
 		web.RedirectUrlReq
-		ID              string   `json:"id"`
-		Username        string   `json:"username"`
-		Email           string   `json:"email"`
-		PictureUrl      string   `json:"pictureUrl"`
-		Password        string   `json:"password"`
-		NewPassword     string   `json:"newPassword"`
-		OTP             string   `json:"otp"`
-		Name            string   `json:"name"`
-		ApiKey          string   `json:"apiKey"`
-		Groups          []string `json:"groups"`
-		EmailIsVerified bool     `json:"emailIsVerified"`
-		StaySignedIn    bool     `json:"staySignedIn"`
+		ID              uuid.UUID `json:"id"`
+		Username        string    `json:"username"`
+		Email           string    `json:"email"`
+		PictureUrl      string    `json:"pictureUrl"`
+		Password        string    `json:"password"`
+		NewPassword     string    `json:"newPassword"`
+		OTP             string    `json:"otp"`
+		Name            string    `json:"name"`
+		ApiKey          string    `json:"apiKey"`
+		Groups          []string  `json:"groups"`
+		EmailIsVerified bool      `json:"emailIsVerified"`
+		StaySignedIn    bool      `json:"staySignedIn"`
 	}
 
 	SignupReq struct {

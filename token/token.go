@@ -6,6 +6,7 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
@@ -160,8 +161,8 @@ func ParseToken(c *gin.Context) (string, error) {
 // 	return strings.Join(claims, JwtClaimSep)
 // }
 
-func makeDefaultClaimsWithTTL(sub string, aud jwt.ClaimStrings, ttl time.Duration) jwt.RegisteredClaims {
-	return jwt.RegisteredClaims{Subject: sub, Audience: aud, ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl))}
+func makeDefaultClaimsWithTTL(sub uuid.UUID, aud jwt.ClaimStrings, ttl time.Duration) jwt.RegisteredClaims {
+	return jwt.RegisteredClaims{Subject: sub.String(), Audience: aud, ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl))}
 }
 
 func NewTokenCreator(tokenSigner TokenSigner) *TokenCreator {
@@ -208,7 +209,7 @@ func (tc *TokenCreator) AccessToken(c *gin.Context,
 // If we are creating a new access token using the permissions of the current
 // token
 func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
-	userId string,
+	userId uuid.UUID,
 	email string,
 	audience jwt.ClaimStrings,
 	permissions []string) (string, error) {
@@ -276,7 +277,7 @@ func (tc *TokenCreator) MakeResetEmailToken(c *gin.Context,
 }
 
 func (tc *TokenCreator) MakePasswordlessToken(c *gin.Context,
-	userId string,
+	userId uuid.UUID,
 	audience jwt.ClaimStrings,
 	redirectUrl string) (string, error) {
 	claims := AuthUserJwtClaims{
@@ -311,14 +312,14 @@ func (tc *TokenCreator) OTPToken(c *gin.Context,
 
 // Generate short lived tokens for one time passcode use.
 func (tc *TokenCreator) ShortTimeToken(c *gin.Context,
-	publicId string,
+	publicId uuid.UUID,
 	audience jwt.ClaimStrings,
 	tokenType string) (string, error) {
 	return tc.BasicToken(c, publicId, audience, tokenType, tc.shortTTL)
 }
 
 func (tc *TokenCreator) BasicToken(c *gin.Context,
-	userId string,
+	userId uuid.UUID,
 	audience jwt.ClaimStrings,
 	tokenType string,
 	ttl time.Duration) (string, error) {
@@ -386,6 +387,12 @@ func (tc *ES384TokenSigner) Sign(claims jwt.Claims) (string, error) {
 
 // Convert user claims to a basic AuthUser instance.
 // This is for instances where we don't need a db lookup
-func BasicUserFromJwtUser(claims *AuthUserJwtClaims) *users.User {
-	return users.NewBasicUser(claims.Subject, claims.Email)
+func BasicUserFromJwtUser(claims *AuthUserJwtClaims) (*users.User, error) {
+	id, err := uuid.Parse(claims.Subject)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return users.NewBasicUser(id, claims.Email), nil
 }

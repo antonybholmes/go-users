@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/mail"
 	"strconv"
+	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
@@ -261,7 +262,14 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserById(v.c.Request.Context(), v.Claims.Subject)
+	userId, err := uuid.Parse(v.Claims.Subject)
+
+	if err != nil {
+		v.Err = err
+		return v
+	}
+
+	authUser, err := v.UserDB.FindUserById(v.c.Request.Context(), userId)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist

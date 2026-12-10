@@ -258,7 +258,7 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, records int, offset int) 
 	return authUsers, nil
 }
 
-func (pgdb *PostgresUserDB) DeleteUser(ctx context.Context, id string) error {
+func (pgdb *PostgresUserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 
 	authUser, err := pgdb.FindUserById(ctx, id)
 
@@ -280,12 +280,20 @@ func (pgdb *PostgresUserDB) DeleteUser(ctx context.Context, id string) error {
 }
 
 func (pgdb *PostgresUserDB) FindUserByEmail(ctx context.Context, email *mail.Address) (*users.User, error) {
+	if email == nil || email.Address == "" {
+		return nil, users.NewAccountError("email is empty")
+	}
+
 	return pgdb.findUser(ctx,
 		FindUserByEmailSql,
 		pgx.NamedArgs{"email": email.Address})
 }
 
 func (pgdb *PostgresUserDB) FindUserByUsername(ctx context.Context, username string) (*users.User, error) {
+	if username == "" {
+		return nil, users.NewAccountError("username is empty")
+	}
+
 	if strings.Contains(username, "@") {
 		email, err := mail.ParseAddress(username)
 
@@ -307,7 +315,12 @@ func (pgdb *PostgresUserDB) FindUserByUsername(ctx context.Context, username str
 		pgx.NamedArgs{"username": username})
 }
 
-func (pgdb *PostgresUserDB) FindUserById(ctx context.Context, id string) (*users.User, error) {
+func (pgdb *PostgresUserDB) FindUserById(ctx context.Context, id uuid.UUID) (*users.User, error) {
+	// the special nil UUID is reserved and cannot be used as user id
+	if id == uuid.Nil() {
+		return nil, users.NewAccountError("user id is empty")
+	}
+
 	return pgdb.findUser(ctx, FindUserByIdSql, pgx.NamedArgs{"id": id})
 }
 
@@ -373,7 +386,7 @@ func (pgdb *PostgresUserDB) FindUserByApiKey(ctx context.Context, key string) (*
 	}
 
 	var id string
-	var userId string
+	var userId uuid.UUID
 	//var createdAt int64
 
 	err := pgdb.Pool.QueryRow(ctx, FindUserByApiKeySql, pgx.NamedArgs{"api_key": key}).Scan(&id,

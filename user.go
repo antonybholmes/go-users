@@ -8,8 +8,10 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"uuid"
 
 	"github.com/antonybholmes/go-sys"
+	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -34,19 +36,19 @@ type (
 	}
 
 	User struct {
-		CreatedAt       *time.Time      `json:"createdAt,omitempty"`
-		EmailVerifiedAt *time.Time      `json:"-"`
-		UpdatedAt       *time.Time      `json:"updatedAt,omitempty"`
-		ID              string          `json:"id"`
-		Email           string          `json:"email,omitempty"`
-		Username        string          `json:"username,omitempty"`
-		Name            string          `json:"name,omitempty"`
-		PictureUrl      string          `json:"pictureUrl,omitempty"`
-		HashedPassword  string          `json:"-"`
-		Groups          []*RBACGroup    `json:"groups,omitempty"`
-		AuthProviders   []*AuthProvider `json:"authProviders,omitempty"`
-		ApiKeys         []string        `json:"apiKeys,omitempty"`
-		IsLocked        bool            `json:"isLocked,omitempty"`
+		sysdb.UUIDEntity
+
+		EmailVerifiedAt *time.Time `json:"-"`
+
+		Email    string `json:"email,omitempty"`
+		Username string `json:"username,omitempty"`
+
+		PictureUrl     string          `json:"pictureUrl,omitempty"`
+		HashedPassword string          `json:"-"`
+		Groups         []*RBACGroup    `json:"groups,omitempty"`
+		AuthProviders  []*AuthProvider `json:"authProviders,omitempty"`
+		ApiKeys        []string        `json:"apiKeys,omitempty"`
+		IsLocked       bool            `json:"isLocked,omitempty"`
 	}
 
 	UserDB interface {
@@ -54,7 +56,7 @@ type (
 
 		Users(ctx context.Context, records int, offset int) ([]*User, error)
 
-		DeleteUser(ctx context.Context, publicId string) error
+		DeleteUser(ctx context.Context, id uuid.UUID) error
 
 		// find a user by their email address, returns
 		// an error if not found
@@ -63,7 +65,7 @@ type (
 		FindUserByUsername(ctx context.Context, username string) (*User, error)
 
 		// Find user by their uuid (public ID)
-		FindUserById(ctx context.Context, id string) (*User, error)
+		FindUserById(ctx context.Context, id uuid.UUID) (*User, error)
 
 		FindUserByApiKey(ctx context.Context, key string) (*User, error)
 
@@ -182,6 +184,8 @@ var (
 	// allowedSpecial = map[rune]struct{}{
 	// 	'@': {}, '$': {}, '!': {}, '%': {}, '*': {}, '#': {}, '&': {}, '.': {}, '^': {}, '~': {}, '-': {},
 	// }
+
+	AnonymousUser = &User{ID: uuid.Nil()}
 )
 
 // The admin view adds roles to each user as it is assumed this
@@ -199,7 +203,7 @@ var (
 // 	return &mail.Address{Name: user.Name, Address: user.Email}
 // }
 
-func NewBasicUser(id, email string) *User {
+func NewBasicUser(id uuid.UUID, email string) *User {
 	return &User{
 		ID:    id,
 		Email: email,

@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/aws"
 	awsweb "github.com/antonybholmes/go-web/aws"
 	"github.com/jackc/pgx/v5"
@@ -122,8 +121,8 @@ func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*awsweb.
 // }
 
 func (s *UserS3DBStore) InsertObject(ctx context.Context,
-	user *users.User,
-	object *aws.UserS3DBObject) error {
+
+	object *aws.UserS3Object) error {
 	txRun := sysdb.NewTxRun(s.Pool)
 
 	return txRun.RunTx(ctx,
@@ -133,7 +132,7 @@ func (s *UserS3DBStore) InsertObject(ctx context.Context,
 				return err
 			}
 
-			return InsertS3ObjectTx(ctx, tx, user, bucket, object)
+			return InsertS3ObjectTx(ctx, tx, bucket, object)
 		})
 }
 
@@ -160,17 +159,16 @@ func InsertBucketTx(ctx context.Context, tx pgx.Tx, bucket *awsweb.S3Bucket) (*a
 // Insert a record for an s3 object within an existing transaction.
 func InsertS3ObjectTx(ctx context.Context,
 	tx pgx.Tx,
-	user *users.User,
 	bucket *awsweb.S3DBBucket,
-	object *aws.UserS3DBObject) error {
+	object *aws.UserS3Object) error {
 	args := pgx.NamedArgs{
-		"id":           object.ID,
-		"user_id":      user.ID,
-		"bucket_id":    bucket.ID,
-		"object_key":   object.Key,
-		"filename":     object.Name,
-		"content_type": object.ContentType,
-		"size_bytes":   object.Size,
+		"id":         object.ID,
+		"file_id":    object.File.ID,
+		"bucket_id":  bucket.ID,
+		"object_key": object.Key,
+		//"filename":     object.File.Filename,
+		//"content_type": object.ContentType,
+		//"size_bytes":   object.Size,
 	}
 
 	_, err := tx.Exec(ctx, InsertObjectSql, args)

@@ -11,8 +11,8 @@ import (
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	sysfiles "github.com/antonybholmes/go-sys/files"
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-users/files"
 	awsweb "github.com/antonybholmes/go-web/aws"
 )
 
@@ -22,15 +22,16 @@ type (
 		Prefix  string
 	}
 
-	UserS3DBObject struct {
+	UserS3Object struct {
 		sysdb.UUIDEntity
-		Bucket  string        `json:"bucket,omitempty"`
-		User    string        `json:"user,omitempty"`
-		Content io.ReadSeeker `json:"-"`
+		File   *files.UserFile
+		Bucket string `json:"bucket,omitempty"`
+		//User    string        `json:"user,omitempty"`
+		//Content io.ReadSeeker `json:"-"`
 		// Keys are stripped from public job representations.
-		Key         string `json:"key,omitempty"`
-		ContentType string `json:"contentType"`
-		Size        int64  `json:"bytes"`
+		Key string `json:"key,omitempty"`
+		//ContentType string `json:"contentType"`
+		//Size        int64  `json:"bytes"`
 	}
 )
 
@@ -43,7 +44,7 @@ func NewS3ObjectStore(s3Store *awsweb.S3Store, prefix string) *S3ObjectStore {
 
 // NewS3ObjectFromLocal creates a new S3 file object from a local file path.
 // It opens the file, retrieves its size, and prepares it for upload.
-func (s *S3ObjectStore) NewS3ObjectFromLocal(key, filepath string) (*UserS3DBObject, error) {
+func (s *S3ObjectStore) NewS3ObjectFromLocal(user uuid.UUID, key, filepath string) (*UserS3Object, error) {
 	file, err := os.Open(filepath)
 	if err != nil {
 		return nil, fmt.Errorf("open local file %s: %w", filepath, err)
@@ -55,10 +56,12 @@ func (s *S3ObjectStore) NewS3ObjectFromLocal(key, filepath string) (*UserS3DBObj
 		return nil, fmt.Errorf("stat local file %s: %w", filepath, err)
 	}
 
-	return NewS3Object(key, filepath, stat.Size(), file), nil
+	userFile := files.NewUserFile(user, filepath, stat.Size(), file)
+
+	return NewS3Object(userFile, key)
 }
 
-func (s *S3ObjectStore) UploadObjects(ctx context.Context, files []*UserS3DBObject) error {
+func (s *S3ObjectStore) UploadObjects(ctx context.Context, files []*UserS3Object) error {
 
 	if len(files) == 0 {
 		return fmt.Errorf("no objects associated with job")
@@ -73,7 +76,7 @@ func (s *S3ObjectStore) UploadObjects(ctx context.Context, files []*UserS3DBObje
 	return nil
 }
 
-func (s *S3ObjectStore) UploadObject(ctx context.Context, object *UserS3DBObject) error {
+func (s *S3ObjectStore) UploadObject(ctx context.Context, object *UserS3Object) error {
 
 	if object == nil {
 		return fmt.Errorf("no file provided")
@@ -83,30 +86,30 @@ func (s *S3ObjectStore) UploadObject(ctx context.Context, object *UserS3DBObject
 		return fmt.Errorf("file key is empty")
 	}
 
-	if object.Content == nil {
+	if object.File == nil || object.File.Content == nil {
 		return fmt.Errorf("file content is empty")
 	}
 
 	key := path.Join(s.Prefix, object.Key)
 
-	if err := s.S3Store.Upload(ctx, key, object.Content); err != nil {
+	if err := s.S3Store.Upload(ctx, key, object.File.Content); err != nil {
 		return fmt.Errorf("upload file %s to S3: %w", object.Key, err)
 	}
 
 	return nil
 }
 
-func (s *S3ObjectStore) ObjectReader(ctx context.Context, object *UserS3DBObject) (io.ReadCloser, error) {
-	key := path.Join(s.Prefix, object.Key)
+func (s *S3ObjectStore) ObjectReader(ctx context.Context, key string) (io.ReadCloser, error) {
+	key = path.Join(s.Prefix, key)
 	return s.S3Store.ObjectReader(ctx, key)
 }
 
 // Download an object object from S3 to the specified local file path.
 func (s *S3ObjectStore) DownloadFile(ctx context.Context,
-	object *UserS3DBObject,
+	key,
 	filepath string) (string, error) {
 
-	key := path.Join(s.Prefix, object.Key)
+	key = path.Join(s.Prefix, key)
 
 	log.Debug().
 		Str("key", key).
@@ -130,22 +133,21 @@ func (s *S3ObjectStore) DownloadFile(ctx context.Context,
 // }
 
 // Create a new S3 file object that can be uploaded to the S3 file store.
-func NewS3Object(key, filename string, size int64, content io.ReadSeeker) *UserS3DBObject {
-	id := uuid.NewV7().String()
+func NewS3Object(file *files.UserFile, key string) (*UserS3Object, error) {
+	if file == nil {
+		return nil, fmt.Errorf("file is nil")
 
-	contentType := sysfiles.DetectContentType(filename)
-
-	file := UserS3DBObject{
-		ID: id,
-		// Role field removed as S3File does not have it.
-		Key:         key,
-		Name:        path.Base(filename),
-		ContentType: contentType,
-		Size:        size,
-		CreatedAt:   time.Now().UTC(),
-		UpdatedAt:   time.Now().UTC(),
-		Content:     content,
 	}
 
-	return &file
+	id := uuid.NewV7()
+
+	object := UserS3Object{
+		ID:        id,
+		Key:       key,
+		File:      file,
+		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
+	}
+
+	return &object, nil
 }

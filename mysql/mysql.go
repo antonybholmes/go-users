@@ -328,7 +328,7 @@ func (mydb *MySQLUserDB) FindUserByUsername(username string) (*users.User, error
 	return mydb.findUser(mydb.db.QueryRow(FindUserByUsernameSql, username))
 }
 
-func (mydb *MySQLUserDB) FindUserById(id string) (*users.User, error) {
+func (mydb *MySQLUserDB) FindUserById(id uuid.UUID) (*users.User, error) {
 	return mydb.findUser(mydb.db.QueryRow(FindUserByIdSql, id))
 }
 
@@ -379,7 +379,7 @@ func (mydb *MySQLUserDB) FindUserByApiKey(key string) (*users.User, error) {
 	}
 
 	var id string
-	var userId string
+	var userId uuid.UUID
 	//var createdAt int64
 
 	err := mydb.db.QueryRow(FindUserByApiKeySql, key).Scan(&id,
