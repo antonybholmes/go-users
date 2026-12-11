@@ -9,10 +9,10 @@ import (
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	sysfiles "github.com/antonybholmes/go-sys/files"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/aws"
+	webforms "github.com/antonybholmes/go-web/forms"
 
 	awsweb "github.com/antonybholmes/go-web/aws"
 )
@@ -43,14 +43,30 @@ type (
 	}
 )
 
-func NewUserFile(user *users.User,
+const (
+	DefaultContentType = "text/plain"
+)
+
+func NewUserFileFromReader(user *users.User,
 	filename string,
 	size int64,
 	s3Object *aws.UserS3Object,
-	content io.ReadSeeker) *UserFile {
+	content io.ReadSeeker) (*UserFile, error) {
+	if content == nil {
+		return nil, fmt.Errorf("content is nil")
+	}
+
 	id := uuid.NewV7()
 
-	contentType := sysfiles.DetectContentType(filename)
+	contentType := DefaultContentType
+
+	if content != nil {
+		var err error
+		contentType, err = webforms.DetectMIME(content)
+		if err != nil {
+			return nil, fmt.Errorf("detect MIME type: %w", err)
+		}
+	}
 
 	userFile := UserFile{
 		ID:          id,
@@ -62,7 +78,42 @@ func NewUserFile(user *users.User,
 		S3Object:    s3Object,
 	}
 
-	return &userFile
+	return &userFile, nil
+}
+
+func NewUserFileFromLocal(user *users.User, filepath string, s3Object *aws.UserS3Object) (*UserFile, error) {
+	file, err := os.Open(filepath)
+	if err != nil {
+		return nil, fmt.Errorf("open local file %s: %w", filepath, err)
+	}
+	defer file.Close()
+
+	stat, err := os.Stat(filepath)
+	if err != nil {
+		return nil, fmt.Errorf("stat local file %s: %w", filepath, err)
+	}
+
+	return NewUserFileFromReader(user, path.Base(filepath), stat.Size(), s3Object, file)
+}
+
+func NewUserFile(user *users.User,
+	filename string,
+	contentType string,
+	size int64,
+	s3Object *aws.UserS3Object) (*UserFile, error) {
+
+	id := uuid.NewV7()
+
+	userFile := UserFile{
+		ID:          id,
+		User:        user,
+		Name:        filename,
+		Size:        size,
+		ContentType: contentType,
+		S3Object:    s3Object,
+	}
+
+	return &userFile, nil
 }
 
 func NewS3ObjectStore(s3Store *awsweb.S3Store, s3ObjectPrefix string) *S3ObjectStore {
@@ -75,23 +126,15 @@ func NewS3ObjectStore(s3Store *awsweb.S3Store, s3ObjectPrefix string) *S3ObjectS
 // NewS3ObjectFromLocal creates a new S3 file object from a local file path.
 // It opens the file, retrieves its size, and prepares it for upload.
 func (s *S3ObjectStore) NewS3ObjectFromLocal(user *users.User, key, filepath string) (*UserFile, error) {
-	file, err := os.Open(filepath)
-	if err != nil {
-		return nil, fmt.Errorf("open local file %s: %w", filepath, err)
-	}
-	defer file.Close()
-
-	stat, err := os.Stat(filepath)
-	if err != nil {
-		return nil, fmt.Errorf("stat local file %s: %w", filepath, err)
-	}
-
 	s3Object, err := aws.NewS3Object(key)
 	if err != nil {
 		return nil, fmt.Errorf("create S3 object: %w", err)
 	}
 
-	userFile := NewUserFile(user, filepath, stat.Size(), s3Object, file)
+	userFile, err := NewUserFileFromLocal(user, filepath, s3Object)
+	if err != nil {
+		return nil, fmt.Errorf("create user file: %w", err)
+	}
 
 	return userFile, nil
 }

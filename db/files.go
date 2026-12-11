@@ -22,29 +22,28 @@ type (
 )
 
 const (
-	InsertContentTypeSql = `INSERT INTO files.content_types 
-		(name)
-		VALUES 
-		(@name)
-		ON CONFLICT (name) DO UPDATE SET updated_at = NOW()
-		RETURNING id, name, description, created_at, updated_at`
+	// InsertContentTypeSql = `INSERT INTO files.content_types
+	// 	(name)
+	// 	VALUES
+	// 	(@name)
+	// 	ON CONFLICT (name) DO UPDATE SET updated_at = NOW()
+	// 	RETURNING id, name, description, created_at, updated_at`
 
 	InsertFileSql = `INSERT INTO files.files 
-		(id, user_id, filename, content_type_id, size_bytes)
+		(id, user_id, filename, content_type, size_bytes)
 		VALUES 
-		(@id::uuid, @user_id::uuid, @filename, @content_type_id::uuid, @size_bytes)
+		(@id::uuid, @user_id::uuid, @filename, @content_type, @size_bytes)
 		ON CONFLICT (id) DO NOTHING`
 
 	GetFileByIdSql = `SELECT id, 
-		user_id, 
-		filename, 
-		fc.name as content_type, 
-		size_bytes, 
-		created_at, 
-		updated_at
-		FROM files.files
-		JOIN files.content_types fc ON files.files.content_type_id = fc.id
-		WHERE files.files.id = @id::uuid`
+		f.user_id, 
+		f.filename, 
+		f.content_type, 
+		f.size_bytes, 
+		f.created_at, 
+		f.updated_at
+		FROM files.files f
+		WHERE f.id = @id::uuid`
 )
 
 func NewFile(filename string, size int64, content io.ReadSeeker) *files.UserFile {
@@ -73,21 +72,21 @@ func NewUserFileDBStore(pool *pgxpool.Pool) *UserFileDBStore {
 	}
 }
 
-func (s *UserFileDBStore) InsertContentType(ctx context.Context, name string) (*files.ContentType, error) {
-	var contentType *files.ContentType
+// func (s *UserFileDBStore) InsertContentType(ctx context.Context, name string) (*files.ContentType, error) {
+// 	var contentType *files.ContentType
 
-	txRun := sysdb.NewTxRun(s.Pool)
+// 	txRun := sysdb.NewTxRun(s.Pool)
 
-	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
-		contentType, err = InsertContentTypeTx(ctx, tx, name)
-		return err
-	}); err != nil {
-		return nil, fmt.Errorf("insert content type: %w", err)
-	}
+// 	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+// 		var err error
+// 		contentType, err = InsertContentTypeTx(ctx, tx, name)
+// 		return err
+// 	}); err != nil {
+// 		return nil, fmt.Errorf("insert content type: %w", err)
+// 	}
 
-	return contentType, nil
-}
+// 	return contentType, nil
+// }
 
 func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*files.UserFile, error) {
 	var file files.UserFile
@@ -127,20 +126,25 @@ func InsertFileTx(ctx context.Context,
 
 	log.Debug().Any("fileId", file).Msg("Inserting file")
 
-	contentType, err := InsertContentTypeTx(ctx, tx, file.ContentType)
-	if err != nil {
-		return err
-	}
+	// contentType, err := InsertContentTypeTx(ctx, tx, file.ContentType)
+	// if err != nil {
+	// 	return err
+	// }
 
 	args := pgx.NamedArgs{
-		"id":              file.ID,
-		"user_id":         file.User.ID,
-		"filename":        file.Name,
-		"content_type_id": contentType.ID,
-		"size_bytes":      file.Size,
+		"id":           file.ID,
+		"filename":     file.Name,
+		"content_type": file.ContentType,
+		"size_bytes":   file.Size,
+		"user_id":      nil,
 	}
 
-	_, err = tx.Exec(ctx, InsertFileSql, args)
+	// User ids are optional in files
+	if file.User != nil {
+		args["user_id"] = file.User.ID
+	}
+
+	_, err := tx.Exec(ctx, InsertFileSql, args)
 
 	if err != nil {
 		return fmt.Errorf("insert file: %w", err)
@@ -149,20 +153,20 @@ func InsertFileTx(ctx context.Context,
 	return nil
 }
 
-func InsertContentTypeTx(ctx context.Context, tx pgx.Tx, name string) (*files.ContentType, error) {
-	var contentType files.ContentType
+// func InsertContentTypeTx(ctx context.Context, tx pgx.Tx, name string) (*files.ContentType, error) {
+// 	var contentType files.ContentType
 
-	row := tx.QueryRow(ctx, InsertContentTypeSql, pgx.NamedArgs{
-		"name": name,
-	})
+// 	row := tx.QueryRow(ctx, InsertContentTypeSql, pgx.NamedArgs{
+// 		"name": name,
+// 	})
 
-	if err := row.Scan(&contentType.ID,
-		&contentType.Name,
-		&contentType.Description,
-		&contentType.CreatedAt,
-		&contentType.UpdatedAt); err != nil {
-		return nil, fmt.Errorf("insert content type: %w", err)
-	}
+// 	if err := row.Scan(&contentType.ID,
+// 		&contentType.Name,
+// 		&contentType.Description,
+// 		&contentType.CreatedAt,
+// 		&contentType.UpdatedAt); err != nil {
+// 		return nil, fmt.Errorf("insert content type: %w", err)
+// 	}
 
-	return &contentType, nil
-}
+// 	return &contentType, nil
+// }
