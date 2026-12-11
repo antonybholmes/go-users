@@ -55,7 +55,7 @@ func NewFile(filename string, size int64, content io.ReadSeeker) *files.UserFile
 	file := files.UserFile{
 		ID: id,
 		// Role field removed as S3File does not have it.
-		Filename:    filename,
+		Name:        filename,
 		ContentType: contentType,
 		Size:        size,
 		CreatedAt:   time.Now().UTC(),
@@ -98,7 +98,7 @@ func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*files.Use
 
 	if err := row.Scan(&file.ID,
 		&file.User,
-		&file.Filename,
+		&file.Name,
 		&file.ContentType,
 		&file.Size,
 		&file.CreatedAt,
@@ -135,7 +135,7 @@ func InsertFileTx(ctx context.Context,
 	args := pgx.NamedArgs{
 		"id":              file.ID,
 		"user_id":         file.User.ID,
-		"filename":        file.Filename,
+		"filename":        file.Name,
 		"content_type_id": contentType.ID,
 		"size_bytes":      file.Size,
 	}

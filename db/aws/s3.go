@@ -7,6 +7,7 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users/aws"
 	userdb "github.com/antonybholmes/go-users/db"
+	"github.com/antonybholmes/go-users/files"
 	awsweb "github.com/antonybholmes/go-web/aws"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -126,13 +127,13 @@ func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*aws.Use
 // }
 
 func (s *UserS3DBStore) InsertObject(ctx context.Context,
-	object *aws.UserS3Object) error {
+	file *files.UserFile) error {
 	txRun := sysdb.NewTxRun(s.UserFileDB.Pool)
 
 	return txRun.RunTx(ctx,
 		func(ctx context.Context, tx pgx.Tx) error {
 
-			return s.InsertS3ObjectTx(ctx, tx, object)
+			return s.InsertS3ObjectTx(ctx, tx, file)
 		})
 }
 
@@ -159,10 +160,10 @@ func InsertBucketTx(ctx context.Context, tx pgx.Tx, bucket *awsweb.S3Bucket) (*a
 // Insert a record for an s3 object within an existing transaction.
 func (s *UserS3DBStore) InsertS3ObjectTx(ctx context.Context,
 	tx pgx.Tx,
-	object *aws.UserS3Object) error {
+	file *files.UserFile) error {
 
 	// First create a file entry
-	err := userdb.InsertFileTx(ctx, tx, object.File)
+	err := userdb.InsertFileTx(ctx, tx, file)
 
 	if err != nil {
 		return fmt.Errorf("insert file: %w", err)
@@ -175,10 +176,10 @@ func (s *UserS3DBStore) InsertS3ObjectTx(ctx context.Context,
 	}
 
 	args := pgx.NamedArgs{
-		"id":         object.ID,
-		"file_id":    object.File.ID,
+		"id":         file.S3Object.ID,
+		"file_id":    file.ID,
 		"bucket_id":  bucket.ID,
-		"object_key": object.Key,
+		"object_key": file.S3Object.Key,
 		//"filename":     object.File.Filename,
 		//"content_type": object.ContentType,
 		//"size_bytes":   object.Size,
