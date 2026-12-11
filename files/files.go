@@ -66,17 +66,13 @@ func NewUserFileFromReader(user *users.User,
 
 	id := uuid.NewV7()
 
-	contentType := DefaultContentType
-
-	if content != nil {
-		var err error
-		mime, err := webforms.DetectMIME(content)
-		if err != nil {
-			return nil, fmt.Errorf("detect MIME type: %w", err)
-		}
-
-		contentType = mime.String()
+	var err error
+	mime, err := webforms.DetectMIME(content)
+	if err != nil {
+		return nil, fmt.Errorf("detect MIME type: %w", err)
 	}
+
+	contentType := mime.String()
 
 	userFile := UserFile{
 		ID:          id,
