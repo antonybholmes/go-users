@@ -169,6 +169,11 @@ func (s *UserS3DBStore) InsertS3ObjectTx(ctx context.Context,
 		return fmt.Errorf("insert file: %w", err)
 	}
 
+	// if no S3 object is associated with the file, nothing more to do
+	if file.S3Object == nil {
+		return nil
+	}
+
 	bucket, err := s.InsertBucketTx(ctx, tx)
 
 	if err != nil {

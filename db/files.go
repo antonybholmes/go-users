@@ -30,9 +30,9 @@ const (
 	// 	RETURNING id, name, description, created_at, updated_at`
 
 	InsertFileSql = `INSERT INTO files.files 
-		(id, user_id, filename, content_type, size_bytes)
+		(id, user_id, filename, content_type, origin, size_bytes)
 		VALUES 
-		(@id::uuid, @user_id::uuid, @filename, @content_type, @size_bytes)
+		(@id::uuid, @user_id::uuid, @filename, @content_type, @origin, @size_bytes)
 		ON CONFLICT (id) DO NOTHING`
 
 	GetFileByIdSql = `SELECT id, 
@@ -135,6 +135,7 @@ func InsertFileTx(ctx context.Context,
 		"id":           file.ID,
 		"filename":     file.Name,
 		"content_type": file.ContentType,
+		"origin":       file.Origin,
 		"size_bytes":   file.Size,
 		"user_id":      nil,
 	}

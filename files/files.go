@@ -18,6 +18,8 @@ import (
 )
 
 type (
+	FileOrigin string
+
 	ContentType struct {
 		sysdb.UUIDEntity
 		Name        string `json:"name,omitempty"`
@@ -29,11 +31,12 @@ type (
 	// to record actions involving files.
 	UserFile struct {
 		sysdb.UUIDEntity
-		User        *users.User       `json:"user"`
+		User        *users.User       `json:"user,omitempty"`
 		Name        string            `json:"filename"`
 		Content     io.ReadSeeker     `json:"-"`
 		ContentType string            `json:"contentType"`
 		Size        int64             `json:"bytes"`
+		Origin      FileOrigin        `json:"origin,omitempty"`
 		S3Object    *aws.UserS3Object `json:"s3Object,omitempty"`
 	}
 
@@ -45,11 +48,16 @@ type (
 
 const (
 	DefaultContentType = "text/plain"
+
+	FileOriginUpload    FileOrigin = "upload"
+	FileOriginGenerated FileOrigin = "generated"
+	FileOriginTemporary FileOrigin = "temporary"
 )
 
 func NewUserFileFromReader(user *users.User,
 	filename string,
 	size int64,
+	origin FileOrigin,
 	s3Object *aws.UserS3Object,
 	content io.ReadSeeker) (*UserFile, error) {
 	if content == nil {
@@ -62,10 +70,12 @@ func NewUserFileFromReader(user *users.User,
 
 	if content != nil {
 		var err error
-		contentType, err = webforms.DetectMIME(content)
+		mime, err := webforms.DetectMIME(content)
 		if err != nil {
 			return nil, fmt.Errorf("detect MIME type: %w", err)
 		}
+
+		contentType = mime.String()
 	}
 
 	userFile := UserFile{
@@ -75,7 +85,41 @@ func NewUserFileFromReader(user *users.User,
 		Size:        size,
 		Content:     content,
 		ContentType: contentType,
+		Origin:      origin,
 		S3Object:    s3Object,
+	}
+
+	return &userFile, nil
+}
+
+func NewUserTempFileFromReader(
+	filename string,
+	size int64,
+	content io.ReadSeeker) (*UserFile, error) {
+	if content == nil {
+		return nil, fmt.Errorf("content is nil")
+	}
+
+	id := uuid.NewV7()
+
+	contentType := DefaultContentType
+
+	if content != nil {
+		var err error
+		mime, err := webforms.DetectMIME(content)
+		if err != nil {
+			return nil, fmt.Errorf("detect MIME type: %w", err)
+		}
+		contentType = mime.String()
+	}
+
+	userFile := UserFile{
+		ID:          id,
+		Name:        filename,
+		Size:        size,
+		Content:     content,
+		ContentType: contentType,
+		Origin:      FileOriginUpload,
 	}
 
 	return &userFile, nil
@@ -93,13 +137,15 @@ func NewUserFileFromLocal(user *users.User, filepath string, s3Object *aws.UserS
 		return nil, fmt.Errorf("stat local file %s: %w", filepath, err)
 	}
 
-	return NewUserFileFromReader(user, path.Base(filepath), stat.Size(), s3Object, file)
+	// Local files are generated files since they are created by the job processor
+	return NewUserFileFromReader(user, path.Base(filepath), stat.Size(), FileOriginGenerated, s3Object, file)
 }
 
 func NewUserFile(user *users.User,
 	filename string,
 	contentType string,
 	size int64,
+	origin FileOrigin,
 	s3Object *aws.UserS3Object) (*UserFile, error) {
 
 	id := uuid.NewV7()
@@ -110,7 +156,25 @@ func NewUserFile(user *users.User,
 		Name:        filename,
 		Size:        size,
 		ContentType: contentType,
+		Origin:      origin,
 		S3Object:    s3Object,
+	}
+
+	return &userFile, nil
+}
+
+// For in memory temp files without an associated user or S3 object.
+func NewUserTempFile(
+	filename string,
+	contentType string) (*UserFile, error) {
+
+	id := uuid.NewV7()
+
+	userFile := UserFile{
+		ID:          id,
+		Name:        filename,
+		ContentType: contentType,
+		Origin:      FileOriginTemporary,
 	}
 
 	return &userFile, nil
