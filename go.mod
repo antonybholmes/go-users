@@ -8,20 +8,20 @@ replace github.com/antonybholmes/go-web => ../go-web
 
 require (
 	github.com/MicahParks/keyfunc/v3 v3.9.2
-	github.com/antonybholmes/go-sys v0.0.0-20261208025225-a63b5efa6c77
-	github.com/antonybholmes/go-web v0.0.0-20261207222455-22530a9e61c3
+	github.com/antonybholmes/go-sys v0.0.0-20261211224904-e3b6f2e892d9
+	github.com/antonybholmes/go-web v0.0.0-20261211203317-a2c92c74b6f2
 	github.com/gin-contrib/sessions v1.1.4
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/redis/go-redis/v9 v9.24.1
-	golang.org/x/crypto v0.60.0
+	golang.org/x/crypto v0.61.0
 )
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
-	github.com/MicahParks/jwkset v0.12.0 // indirect
+	github.com/MicahParks/jwkset v0.13.0 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.49.0 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.27 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign v1.12.12 // indirect
@@ -53,7 +53,7 @@ require (
 	github.com/gorilla/sessions v1.4.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
@@ -73,14 +73,14 @@ require (
 	github.com/vmihailenco/msgpack/v5 v5.4.1 // indirect
 	github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
 	github.com/xyproto/randomstring v1.2.1 // indirect
-	go.mongodb.org/mongo-driver/v2 v2.10.1 // indirect
+	go.mongodb.org/mongo-driver/v2 v2.11.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
-	golang.org/x/arch v0.33.0 // indirect
-	golang.org/x/exp v0.0.0-20261128033645-f63ec7c7eed0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/arch v0.34.0 // indirect
+	golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
