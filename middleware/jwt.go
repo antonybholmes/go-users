@@ -85,6 +85,7 @@ func checkJWTUserExistsMiddleware(c *gin.Context, f func(c *gin.Context, claims 
 
 	if err != nil {
 		web.UserDoesNotExistResp(c)
+		c.Abort()
 		return
 	}
 
@@ -98,11 +99,13 @@ func JWTIsSpecificTokenTypeMiddleware(tokenType token.TokenType,
 
 		if err != nil {
 			web.UserDoesNotExistResp(c)
+			c.Abort()
 			return
 		}
 
 		if claims.Type != tokenType {
 			web.ForbiddenResp(c, fmt.Errorf("wrong token type: %s, should be %s", claims.Type, tokenType))
+			c.Abort()
 			return
 		}
 
@@ -121,7 +124,7 @@ func JwtIsAdminMiddleware() gin.HandlerFunc {
 
 			if !users.HasAdminPermission(claims.Permissions) {
 				web.ForbiddenResp(c, users.ErrUserIsNotAdmin)
-
+				c.Abort()
 				return
 			}
 
@@ -136,6 +139,7 @@ func JwtCanSigninMiddleware() gin.HandlerFunc {
 
 			if !users.HasWebLoginPermission(claims.Permissions) {
 				web.ForbiddenResp(c, users.ErrUserCannotLogin)
+				c.Abort()
 				return
 			}
 
@@ -165,11 +169,13 @@ func JwtUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, isAdmin 
 
 	if err != nil {
 		c.Error(err)
+		c.Abort()
 		return
 	}
 
 	if len(user.Permissions) == 0 {
 		web.ForbiddenResp(c, users.ErrInvalidPermissions)
+		c.Abort()
 		return
 	}
 
