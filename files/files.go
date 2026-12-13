@@ -40,15 +40,14 @@ type (
 		S3Object    *aws.UserS3Object `json:"s3Object,omitempty"`
 	}
 
-	S3ObjectStore struct {
+	// Maps user files to their corresponding S3 objects.
+	UserFileS3ObjectStore struct {
 		S3Store        *awsweb.S3Store
 		S3ObjectPrefix string
 	}
 )
 
 const (
-	DefaultContentType = "text/plain"
-
 	FileOriginUpload    FileOrigin = "upload"
 	FileOriginGenerated FileOrigin = "generated"
 	FileOriginTemporary FileOrigin = "temporary"
@@ -98,7 +97,7 @@ func NewUserTempFileFromReader(
 
 	id := uuid.NewV7()
 
-	contentType := DefaultContentType
+	contentType := webforms.ContentTypeText
 
 	if content != nil {
 		var err error
@@ -121,7 +120,9 @@ func NewUserTempFileFromReader(
 	return &userFile, nil
 }
 
-func NewUserFileFromLocal(user *users.User, filepath string, s3Object *aws.UserS3Object) (*UserFile, error) {
+func NewUserFileFromLocal(user *users.User,
+	filepath string,
+	s3Object *aws.UserS3Object) (*UserFile, error) {
 	file, err := os.Open(filepath)
 	if err != nil {
 		return nil, fmt.Errorf("open local file %s: %w", filepath, err)
@@ -176,8 +177,8 @@ func NewUserTempFile(
 	return &userFile, nil
 }
 
-func NewS3ObjectStore(s3Store *awsweb.S3Store, s3ObjectPrefix string) *S3ObjectStore {
-	return &S3ObjectStore{
+func NewUserFileS3ObjectStore(s3Store *awsweb.S3Store, s3ObjectPrefix string) *UserFileS3ObjectStore {
+	return &UserFileS3ObjectStore{
 		S3Store:        s3Store,
 		S3ObjectPrefix: awsweb.FormatPrefix(s3ObjectPrefix),
 	}
@@ -185,7 +186,7 @@ func NewS3ObjectStore(s3Store *awsweb.S3Store, s3ObjectPrefix string) *S3ObjectS
 
 // NewS3ObjectFromLocal creates a new S3 file object from a local file path.
 // It opens the file, retrieves its size, and prepares it for upload.
-func (s *S3ObjectStore) NewS3ObjectFromLocal(user *users.User, key, filepath string) (*UserFile, error) {
+func (s *UserFileS3ObjectStore) NewS3ObjectFromLocal(user *users.User, key, filepath string) (*UserFile, error) {
 	s3Object, err := aws.NewS3Object(key)
 	if err != nil {
 		return nil, fmt.Errorf("create S3 object: %w", err)
@@ -199,7 +200,7 @@ func (s *S3ObjectStore) NewS3ObjectFromLocal(user *users.User, key, filepath str
 	return userFile, nil
 }
 
-func (s *S3ObjectStore) UploadObjects(ctx context.Context, files []*UserFile) error {
+func (s *UserFileS3ObjectStore) UploadObjects(ctx context.Context, files []*UserFile) error {
 
 	if len(files) == 0 {
 		return fmt.Errorf("no objects associated with job")
@@ -214,7 +215,7 @@ func (s *S3ObjectStore) UploadObjects(ctx context.Context, files []*UserFile) er
 	return nil
 }
 
-func (s *S3ObjectStore) UploadObject(ctx context.Context, file *UserFile) error {
+func (s *UserFileS3ObjectStore) UploadObject(ctx context.Context, file *UserFile) error {
 
 	if err := CheckFileS3Object(file); err != nil {
 		return fmt.Errorf("invalid job file: %w", err)
@@ -229,13 +230,13 @@ func (s *S3ObjectStore) UploadObject(ctx context.Context, file *UserFile) error 
 	return nil
 }
 
-func (s *S3ObjectStore) ObjectReader(ctx context.Context, key string) (io.ReadCloser, error) {
+func (s *UserFileS3ObjectStore) ObjectReader(ctx context.Context, key string) (io.ReadCloser, error) {
 	key = path.Join(s.S3ObjectPrefix, key)
 	return s.S3Store.ObjectReader(ctx, key)
 }
 
 // Download an object object from S3 to the specified local file path.
-func (s *S3ObjectStore) DownloadFile(ctx context.Context,
+func (s *UserFileS3ObjectStore) DownloadFile(ctx context.Context,
 	key,
 	filepath string) (string, error) {
 
