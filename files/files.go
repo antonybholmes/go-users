@@ -50,8 +50,14 @@ type (
 )
 
 const (
-	FileOriginUpload    FileOrigin = "upload"
-	FileOriginGenerated FileOrigin = "generated"
+	FileOriginUpload FileOrigin = "upload"
+
+	// Files created by the system intended to be saved and persisted.
+	FileOriginOutput FileOrigin = "output"
+
+	// Temporary files are usually created during processing and are meant to be short-lived.
+	// These are designed for short jobs such as file conversion where we dont bother
+	// storing them permanently.
 	FileOriginTemporary FileOrigin = "temporary"
 )
 
@@ -103,7 +109,7 @@ func NewOutputUserFile(filename string) *UserFile {
 		ID:          uuid.NewV7(),
 		Name:        filename,
 		ContentType: webforms.ContentTypeFromFilename(filename),
-		Origin:      FileOriginGenerated,
+		Origin:      FileOriginOutput,
 		CreatedAt:   time.Now().UTC(),
 		UpdatedAt:   time.Now().UTC(),
 	}
@@ -186,7 +192,7 @@ func NewUserFileFromLocal(filepath string) *UserFile {
 		CreatedAt:   time.Now().UTC(),
 		UpdatedAt:   time.Now().UTC(),
 	}
-	userFile.SetOrigin(FileOriginGenerated)
+	userFile.SetOrigin(FileOriginOutput)
 
 	return userFile
 }

@@ -323,7 +323,7 @@ func (v *Validator) ParsePaging() *Validator {
 		return v
 	}
 
-	pageSize := v.c.DefaultQuery("pageSize", "100")
+	pageSize := v.c.DefaultQuery("page_size", "100")
 	pageSizeNum, err := strconv.Atoi(pageSize)
 
 	if err != nil {
