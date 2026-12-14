@@ -23,7 +23,7 @@ type (
 
 const (
 	InsertBucketSql = `
-		INSERT INTO s3.buckets ( name, display_name, region ) 
+		INSERT INTO files.s3_buckets ( name, display_name, region ) 
 		VALUES (@name, @display_name, @region ) 
 		ON CONFLICT (name) DO UPDATE
 		SET updated_at = NOW()
@@ -38,7 +38,7 @@ const (
 		created_at,
 		updated_at 
 		FROM 
-		s3.buckets WHERE 
+		files.s3_buckets WHERE 
 		id = @id::uuid`
 
 	FindBucketSql = `SELECT 
@@ -49,10 +49,10 @@ const (
 		created_at,
 		updated_at 
 		FROM 
-		s3.buckets WHERE 
+		files.s3_buckets WHERE 
 		name LIKE @search OR display_name LIKE @search`
 
-	InsertObjectSql = `INSERT INTO s3.objects 
+	InsertObjectSql = `INSERT INTO files.s3_objects 
 		(id, file_id, bucket_id, object_key)
 		VALUES 
 		(@id::uuid, @file_id::uuid, @bucket_id::uuid, @object_key)
