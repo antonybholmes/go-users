@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path"
-	"path/filepath"
 	"time"
 	"uuid"
 
@@ -56,18 +55,55 @@ const (
 	FileOriginTemporary FileOrigin = "temporary"
 )
 
-func NewUserFile(filename string) *UserFile {
-	id := uuid.NewV7()
+func NewInputUserFile(formFile *webforms.FormFile) *UserFile {
+	if formFile.Content == nil {
+		return &UserFile{err: fmt.Errorf("content is nil")}
+	}
 
-	contentType := webforms.ContentTypeFromFilename(filename)
+	mime, err := webforms.DetectMIME(formFile.Content)
+	if err != nil {
+		return &UserFile{err: fmt.Errorf("detect MIME type: %w", err)}
+	}
+
+	// Get size without altering the read position of the content.
+	size, err := formFile.Content.Seek(0, io.SeekEnd)
+	if err != nil {
+		return &UserFile{err: fmt.Errorf("get content size: %w", err)}
+	}
+
+	_, err = formFile.Content.Seek(0, io.SeekStart)
+	if err != nil {
+		return &UserFile{err: fmt.Errorf("reset content position: %w", err)}
+	}
+
+	filename, err := webforms.SanitizeFilename(formFile.Filename)
+	if err != nil {
+		return &UserFile{err: fmt.Errorf("sanitize filename: %w", err)}
+	}
 
 	return &UserFile{
-		ID: id,
-
-		Name: filepath.Base(filename),
-
-		ContentType: contentType,
+		ID:          uuid.NewV7(),
+		Name:        filename,
+		Content:     formFile.Content,
+		ContentType: mime.String(),
+		Size:        size,
 		Origin:      FileOriginUpload,
+		CreatedAt:   time.Now().UTC(),
+		UpdatedAt:   time.Now().UTC(),
+	}
+}
+
+func NewOutputUserFile(filename string) *UserFile {
+	filename, err := webforms.SanitizeFilename(filename)
+	if err != nil {
+		return &UserFile{err: fmt.Errorf("sanitize filename: %w", err)}
+	}
+
+	return &UserFile{
+		ID:          uuid.NewV7(),
+		Name:        filename,
+		ContentType: webforms.ContentTypeFromFilename(filename),
+		Origin:      FileOriginGenerated,
 		CreatedAt:   time.Now().UTC(),
 		UpdatedAt:   time.Now().UTC(),
 	}
@@ -85,52 +121,51 @@ func (u *UserFile) SetSize(size int64) *UserFile {
 	return u
 }
 
-func (u *UserFile) SetContent(content io.ReadSeeker) *UserFile {
+// func (u *UserFile) SetContent(content io.ReadSeeker) *UserFile {
+// 	if content == nil {
+// 		u.err = fmt.Errorf("content is nil")
+// 		return u
+// 	}
 
-	if content == nil {
-		u.err = fmt.Errorf("content is nil")
-		return u
-	}
+// 	mime, err := webforms.DetectMIME(content)
+// 	if err != nil {
+// 		u.err = fmt.Errorf("detect MIME type: %w", err)
+// 		return u
+// 	}
 
-	mime, err := webforms.DetectMIME(content)
+// 	// Get size without altering the read position of the content.
+// 	size, err := content.Seek(0, io.SeekEnd)
+// 	if err != nil {
+// 		u.err = fmt.Errorf("get content size: %w", err)
+// 		return u
+// 	}
+// 	_, err = content.Seek(0, io.SeekStart)
+// 	if err != nil {
+// 		u.err = fmt.Errorf("reset content position: %w", err)
+// 		return u
+// 	}
+// 	u.Size = size
+
+// 	contentType := mime.String()
+
+// 	u.Content = content
+// 	u.ContentType = contentType
+// 	u.UpdatedAt = time.Now().UTC()
+
+// 	return u
+// }
+
+func NewUserFileFromLocal(filepath string) *UserFile {
+
+	file, err := os.Open(filepath)
 	if err != nil {
-		u.err = fmt.Errorf("detect MIME type: %w", err)
-		return u
-	}
-
-	// Get size without altering the read position of the content.
-	size, err := content.Seek(0, io.SeekEnd)
-	if err != nil {
-		u.err = fmt.Errorf("get content size: %w", err)
-		return u
-	}
-	_, err = content.Seek(0, io.SeekStart)
-	if err != nil {
-		u.err = fmt.Errorf("reset content position: %w", err)
-		return u
-	}
-	u.Size = size
-
-	contentType := mime.String()
-
-	u.Content = content
-	u.ContentType = contentType
-	u.UpdatedAt = time.Now().UTC()
-
-	return u
-}
-
-func NewUserFileFromLocal(p string) *UserFile {
-
-	file, err := os.Open(p)
-	if err != nil {
-		return &UserFile{err: fmt.Errorf("open local file %s: %w", p, err)}
+		return &UserFile{err: fmt.Errorf("open local file %s: %w", filepath, err)}
 	}
 	defer file.Close()
 
-	stat, err := os.Stat(p)
+	stat, err := os.Stat(filepath)
 	if err != nil {
-		return &UserFile{err: fmt.Errorf("stat local file %s: %w", p, err)}
+		return &UserFile{err: fmt.Errorf("stat local file %s: %w", filepath, err)}
 	}
 
 	mime, err := webforms.DetectMIME(file)
@@ -138,13 +173,16 @@ func NewUserFileFromLocal(p string) *UserFile {
 		return &UserFile{err: fmt.Errorf("detect MIME type: %w", err)}
 	}
 
-	contentType := mime.String()
+	filepath, err = webforms.SanitizeFilename(filepath)
+	if err != nil {
+		return &UserFile{err: fmt.Errorf("sanitize filename: %w", err)}
+	}
 
 	// Local files are generated files since they are created by the job processor
 	userFile := &UserFile{
-		Name:        filepath.Base(p),
+		Name:        filepath,
 		Size:        stat.Size(),
-		ContentType: contentType,
+		ContentType: mime.String(),
 		CreatedAt:   time.Now().UTC(),
 		UpdatedAt:   time.Now().UTC(),
 	}
@@ -171,130 +209,6 @@ func (u *UserFile) SetUser(user *users.User) *UserFile {
 	return u
 }
 
-// func NewUserFileFromReader(user *users.User,
-// 	filename string,
-// 	size int64,
-// 	origin FileOrigin,
-// 	s3Object *aws.UserS3Object,
-// 	content io.ReadSeeker) (*UserFile, error) {
-// 	if content == nil {
-// 		return nil, fmt.Errorf("content is nil")
-// 	}
-
-// 	id := uuid.NewV7()
-
-// 	var err error
-// 	mime, err := webforms.DetectMIME(content)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("detect MIME type: %w", err)
-// 	}
-
-// 	contentType := mime.String()
-
-// 	userFile := UserFile{
-// 		ID:          id,
-// 		User:        user,
-// 		Name:        filename,
-// 		Size:        size,
-// 		Content:     content,
-// 		ContentType: contentType,
-// 		Origin:      origin,
-// 		S3Object:    s3Object,
-// 	}
-
-// 	return &userFile, nil
-// }
-
-// func NewUserTempFileFromReader(
-// 	filename string,
-// 	size int64,
-// 	content io.ReadSeeker) (*UserFile, error) {
-// 	if content == nil {
-// 		return nil, fmt.Errorf("content is nil")
-// 	}
-
-// 	id := uuid.NewV7()
-
-// 	contentType := webforms.ContentTypeText
-
-// 	var err error
-// 	mime, err := webforms.DetectMIME(content)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("detect MIME type: %w", err)
-// 	}
-// 	contentType = mime.String()
-
-// 	userFile := UserFile{
-// 		ID:          id,
-// 		Name:        filename,
-// 		Size:        size,
-// 		Content:     content,
-// 		ContentType: contentType,
-// 		Origin:      FileOriginUpload,
-// 		CreatedAt:   time.Now().UTC(),
-// 		UpdatedAt:   time.Now().UTC(),
-// 	}
-
-// 	return &userFile, nil
-// }
-
-// func NewUserFileFromLocal(user *users.User,
-// 	filepath string,
-// 	s3Object *aws.UserS3Object) (*UserFile, error) {
-// 	file, err := os.Open(filepath)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("open local file %s: %w", filepath, err)
-// 	}
-// 	defer file.Close()
-
-// 	stat, err := os.Stat(filepath)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("stat local file %s: %w", filepath, err)
-// 	}
-
-// 	// Local files are generated files since they are created by the job processor
-// 	return NewUserFileFromReader(user, path.Base(filepath), stat.Size(), FileOriginGenerated, s3Object, file)
-// }
-
-// func NewUserFile(user *users.User,
-// 	filename string,
-// 	contentType string,
-// 	size int64,
-// 	origin FileOrigin,
-// 	s3Object *aws.UserS3Object) (*UserFile, error) {
-
-// 	id := uuid.NewV7()
-
-// 	userFile := UserFile{
-// 		ID:          id,
-// 		User:        user,
-// 		Name:        filename,
-// 		Size:        size,
-// 		ContentType: contentType,
-// 		Origin:      origin,
-// 		S3Object:    s3Object,
-// 	}
-
-// 	return &userFile, nil
-// }
-
-// // For in memory temp files without an associated user or S3 object.
-// func NewUserTempFile(
-// 	filename string,
-// 	contentType string) (*UserFile, error) {
-
-// 	id := uuid.NewV7()
-
-// 	userFile := UserFile{
-// 		ID:          id,
-// 		Name:        filename,
-// 		ContentType: contentType,
-// 		Origin:      FileOriginTemporary,
-// 	}
-
-// 	return &userFile, nil
-// }
-
 func NewUserFileS3ObjectStore(s3Store *awsweb.S3Store, s3ObjectPrefix string) *UserFileS3ObjectStore {
 	return &UserFileS3ObjectStore{
 		S3Store:        s3Store,
@@ -319,7 +233,6 @@ func (s *UserFileS3ObjectStore) NewS3ObjectFromLocal(user *users.User, key, file
 }
 
 func (s *UserFileS3ObjectStore) UploadObjects(ctx context.Context, files []*UserFile) error {
-
 	if len(files) == 0 {
 		return fmt.Errorf("no objects associated with job")
 	}
@@ -334,7 +247,6 @@ func (s *UserFileS3ObjectStore) UploadObjects(ctx context.Context, files []*User
 }
 
 func (s *UserFileS3ObjectStore) UploadObject(ctx context.Context, file *UserFile) error {
-
 	if err := CheckFileS3Object(file); err != nil {
 		return fmt.Errorf("invalid job file: %w", err)
 	}
