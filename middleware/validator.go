@@ -364,7 +364,10 @@ func (v *Validator) CheckUUIDListQuery() *Validator {
 		return v
 	}
 
-	var params UUIDListQuery
+	params := UUIDListQuery{
+		IDs: []uuid.UUID{},
+	}
+
 	if err := v.c.ShouldBindQuery(&params); err != nil {
 		v.Err = err
 		return v
@@ -380,8 +383,10 @@ func (v *Validator) CheckUUIDListBody() *Validator {
 	if v.Err != nil {
 		return v
 	}
+	params := UUIDListQuery{
+		IDs: []uuid.UUID{},
+	}
 
-	var params UUIDListQuery
 	if err := v.c.ShouldBindJSON(&params); err != nil {
 		v.Err = err
 		return v
