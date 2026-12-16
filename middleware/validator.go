@@ -3,7 +3,6 @@ package middleware
 import (
 	"errors"
 	"net/mail"
-	"strconv"
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
@@ -22,27 +21,41 @@ import (
 // the correct data for a route
 //
 
-type Validator struct {
-	UserDB      users.UserDB
-	Err         error
-	c           *gin.Context
-	Address     *mail.Address
-	UserBodyReq *users.UserBodyReq
-	AuthUser    *users.User
-	Claims      *token.AuthUserJwtClaims
-	Page        *sysdb.RecordPage
-}
+type (
+	Validator struct {
+		UserDB      users.UserDB
+		Err         error
+		c           *gin.Context
+		Address     *mail.Address
+		UserBodyReq *users.UserBodyReq
+		AuthUser    *users.User
+		Claims      *token.AuthUserJwtClaims
+		Page        *sysdb.RecordPage
+		IDs         []uuid.UUID
+		ID          uuid.UUID
+	}
+
+	PageQueryParams struct {
+		Page     int `form:"page,default=1" binding:"min=1"`
+		PageSize int `form:"page_size,default=20" binding:"min=1,max=100"`
+	}
+
+	// We want to extract a list of UUIDs from the query/param string.
+	UUIDListQuery struct {
+		IDs []uuid.UUID `form:"ids,parser=encoding.TextUnmarshaler" collection_format:"csv" json:"ids"`
+	}
+
+	UUIDParam struct {
+		ID uuid.UUID `uri:"id,parser=encoding.TextUnmarshaler" binding:"required"`
+	}
+)
 
 func NewValidator(c *gin.Context, userDB users.UserDB) *Validator {
 	return &Validator{
-		c:           c,
-		UserDB:      userDB,
-		Address:     nil,
-		UserBodyReq: nil,
-		AuthUser:    nil,
-		Claims:      nil,
-		Page:        sysdb.DefaultRecordPage,
-		Err:         nil}
+		c:      c,
+		UserDB: userDB,
+		Page:   sysdb.DefaultRecordPage,
+	}
 
 }
 
@@ -181,6 +194,9 @@ func (v *Validator) LoadAuthUserFromUsername() *Validator {
 	return v
 }
 
+// Loads the authenticated user from the session. This is
+// a lesser used feature as most routes use LoadAuthUserFromToken instead
+// since they use token based auth.
 func (v *Validator) LoadAuthUserFromSession() *Validator {
 	v.ParseSignInRequestBody()
 
@@ -309,29 +325,68 @@ func (v *Validator) CheckIsValidAccessToken() *Validator {
 	return v
 }
 
-// ParsePaging parses the page and pageSize query parameters, defaulting to 1 and 10.
-func (v *Validator) ParsePaging() *Validator {
+// CheckPageQuery parses the page and pageSize query parameters, defaulting to 1 and 20.
+func (v *Validator) CheckPageQuery() *Validator {
 	if v.Err != nil {
 		return v
 	}
 
-	page := v.c.DefaultQuery("page", "1")
-	pageNum, err := strconv.Atoi(page)
-
-	if err != nil {
+	var params PageQueryParams
+	if err := v.c.ShouldBindQuery(&params); err != nil {
 		v.Err = err
 		return v
 	}
 
-	pageSize := v.c.DefaultQuery("page_size", "100")
-	pageSizeNum, err := strconv.Atoi(pageSize)
+	v.Page = sysdb.NewRecordPage(params.Page, params.PageSize)
 
-	if err != nil {
+	return v
+}
+
+// CheckUUIDListQuery parses the ids query parameter as a comma-separated list of UUIDs.
+func (v *Validator) CheckUUIDListQuery() *Validator {
+	if v.Err != nil {
+		return v
+	}
+
+	var params UUIDListQuery
+	if err := v.c.ShouldBindQuery(&params); err != nil {
 		v.Err = err
 		return v
 	}
 
-	v.Page = sysdb.NewRecordPage(pageNum, pageSizeNum)
+	v.IDs = params.IDs
+
+	return v
+}
+
+func (v *Validator) CheckUUIDListBody() *Validator {
+	if v.Err != nil {
+		return v
+	}
+
+	var params UUIDListQuery
+	if err := v.c.ShouldBindJSON(&params); err != nil {
+		v.Err = err
+		return v
+	}
+
+	v.IDs = params.IDs
+
+	return v
+}
+
+func (v *Validator) CheckUUIDParam() *Validator {
+	if v.Err != nil {
+		return v
+	}
+
+	var params UUIDParam
+	if err := v.c.ShouldBindUri(&params); err != nil {
+		v.Err = err
+		return v
+	}
+
+	v.ID = params.ID
 
 	return v
 }
