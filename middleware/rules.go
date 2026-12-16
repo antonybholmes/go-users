@@ -20,14 +20,18 @@ func AccessTokenRulesMiddleware(userClaimsParser *UserJWTParser, ruleEngine *rul
 		// extract userToken from context
 		userToken, err := userClaimsParser.Parse(c)
 
+		log.Debug().Msgf("parsing user token: %v, err: %v", userToken, err)
+
 		if err != nil {
 			web.UnauthorizedResp(c, err)
+			c.Abort()
 			return
 		}
 
 		// check it is an access token
 		if userToken.Type != token.TokenTypeAccess {
 			web.ForbiddenResp(c, fmt.Errorf("invalid token type"))
+			c.Abort()
 			return
 		}
 
@@ -39,6 +43,7 @@ func AccessTokenRulesMiddleware(userClaimsParser *UserJWTParser, ruleEngine *rul
 		if err != nil {
 			log.Debug().Msgf("access denied: %v", err)
 			web.ForbiddenResp(c, err)
+			c.Abort()
 			return
 		}
 

@@ -9,7 +9,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/antonybholmes/go-sys"
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
@@ -49,7 +48,7 @@ const (
 	FindUserByApiKeySql = `SELECT 
 		id, user_id, api_key
 		FROM api_keys 
-		WHERE api_key = @api_key`
+		WHERE api_key = @api_key::uuid`
 
 	UserApiKeysSql = `SELECT 
 		id, api_key
@@ -115,11 +114,19 @@ const (
 
 	CountUsersSql = `SELECT COUNT(ID) FROM users`
 
-	RoleSql = `SELECT 
+	FindRoleByIdSql = `SELECT 
 		rbac.roles.id, 
 		rbac.roles.name,
 		rbac.roles.description 
-		FROM rbac.roles`
+		FROM rbac.roles 
+		WHERE rbac.roles.id = @id::uuid`
+
+	FindRoleByNameSql = `SELECT 
+		rbac.roles.id,
+		rbac.roles.name,
+		rbac.roles.description 
+		FROM rbac.roles
+		WHERE rbac.roles.name = @name`
 
 	GroupsSql = `SELECT 
 		rbac.groups.id, 
@@ -187,8 +194,7 @@ func (pgdb *PostgresUserDB) NumUsers(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-func (pgdb *PostgresUserDB) Users(ctx context.Context, records int, offset int) ([]*users.User, error) {
-	log.Debug().Msgf("users %d %d %s", records, offset, UsersSql)
+func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) ([]*users.User, error) {
 
 	tx, err := pgdb.Pool.BeginTx(ctx, pgx.TxOptions{
 		AccessMode: pgx.ReadOnly,
@@ -200,7 +206,9 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, records int, offset int) 
 
 	defer tx.Rollback(ctx)
 
-	rows, err := tx.Query(ctx, UsersSql, pgx.NamedArgs{"limit": records, "offset": offset})
+	rows, err := tx.Query(ctx,
+		UsersSql,
+		pgx.NamedArgs{"limit": page.PageSize, "offset": (page.Page - 1) * page.PageSize})
 
 	if err != nil {
 		return nil, err
@@ -208,7 +216,7 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, records int, offset int) 
 
 	defer rows.Close()
 
-	authUsers := make([]*users.User, 0, records)
+	authUsers := make([]*users.User, 0, page.PageSize)
 
 	for rows.Next() {
 		// need to initialize slices here to avoid nil
@@ -379,11 +387,7 @@ func (pgdb *PostgresUserDB) findUser(ctx context.Context,
 	return &authUser, nil
 }
 
-func (pgdb *PostgresUserDB) FindUserByApiKey(ctx context.Context, key string) (*users.User, error) {
-
-	if !sys.IsValidUUID(key) {
-		return nil, users.NewAccountError("api key is not in valid format")
-	}
+func (pgdb *PostgresUserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID) (*users.User, error) {
 
 	var id string
 	var userId uuid.UUID
@@ -601,7 +605,7 @@ func (pgdb *PostgresUserDB) FindRoleByName(ctx context.Context, name string) (*u
 
 	var role users.RBACRole
 
-	err := pgdb.Pool.QueryRow(ctx, RoleSql, name).Scan(&role.Id,
+	err := pgdb.Pool.QueryRow(ctx, FindRoleByNameSql, pgx.NamedArgs{"name": name}).Scan(&role.Id,
 		&role.Name,
 		&role.Description)
 
@@ -612,8 +616,23 @@ func (pgdb *PostgresUserDB) FindRoleByName(ctx context.Context, name string) (*u
 	return &role, nil
 }
 
+func (pgdb *PostgresUserDB) FindRoleById(ctx context.Context, id uuid.UUID) (*users.RBACRole, error) {
+
+	var role users.RBACRole
+
+	err := pgdb.Pool.QueryRow(ctx, FindRoleByIdSql, pgx.NamedArgs{"id": id}).Scan(&role.Id,
+		&role.Name,
+		&role.Description)
+
+	if err != nil {
+		return nil, users.NewAccountError(fmt.Sprintf("%s role not found: %v", id, err))
+	}
+
+	return &role, nil
+}
+
 // FindGroupByName finds group by public id or name
-func (pgdb *PostgresUserDB) FindGroupById(ctx context.Context, id string) (*users.RBACGroup, error) {
+func (pgdb *PostgresUserDB) FindGroupById(ctx context.Context, id uuid.UUID) (*users.RBACGroup, error) {
 
 	var group users.RBACGroup
 
@@ -781,7 +800,7 @@ func (pgdb *PostgresUserDB) SetPictureUrl(ctx context.Context,
 
 func (pgdb *PostgresUserDB) SetUserGroups(ctx context.Context,
 	user *users.User,
-	groups []string,
+	groups []uuid.UUID,
 	adminMode bool) error {
 	if !adminMode && user.IsLocked {
 		return users.NewAccountError("account is locked and cannot be edited")
@@ -795,7 +814,7 @@ func (pgdb *PostgresUserDB) SetUserGroups(ctx context.Context,
 	}
 
 	for _, group := range groups {
-		g, err := pgdb.FindGroupByName(ctx, group)
+		g, err := pgdb.FindGroupById(ctx, group)
 
 		if err != nil {
 			return err

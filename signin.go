@@ -25,19 +25,19 @@ type (
 	// privileges are required to user info though users can
 	// update some of their own info such as name.
 	UserBodyReq struct {
-		NewPassword string `json:"newPassword"`
-		Username    string `json:"username"`
-		Email       string `json:"email"`
-		PictureUrl  string `json:"pictureUrl"`
-		Password    string `json:"password"`
+		NewPassword string `json:"newPassword" binding:"omitempty,min=16,printascii"`
+		Username    string `json:"username" binding:"lowercase,email|alphanum,max=128"`
+		Email       string `json:"email" binding:"lowercase,email"`
+		PictureUrl  string `json:"pictureUrl" binding:"omitempty,http_url,max=2048"`
+		Password    string `json:"password" binding:"omitempty,min=16,printascii"`
 		web.RedirectUrlReq
-		OTP             string    `json:"otp"`
-		Name            string    `json:"name"`
-		ApiKey          string    `json:"apiKey"`
-		Groups          []string  `json:"groups"`
-		ID              uuid.UUID `json:"id"`
-		EmailIsVerified bool      `json:"emailIsVerified"`
-		StaySignedIn    bool      `json:"staySignedIn"`
+		OTP             string      `json:"otp"`
+		Name            string      `json:"name" binding:"omitempty,min=2,max=64"`
+		ApiKey          uuid.UUID   `json:"apiKey"`
+		Groups          []uuid.UUID `json:"groups"`
+		ID              uuid.UUID   `json:"id"`
+		EmailIsVerified bool        `json:"emailIsVerified"`
+		StaySignedIn    bool        `json:"staySignedIn"`
 	}
 
 	SignupReq struct {

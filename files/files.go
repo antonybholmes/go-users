@@ -22,24 +22,24 @@ type (
 	FileOrigin string
 
 	ContentType struct {
-		sysdb.UUIDEntity
 		Name        string `json:"name,omitempty"`
 		Description string `json:"description,omitempty"`
+		sysdb.UUIDEntity
 	}
 
 	// Represents a user file with its content and metadata.
 	// This file can be virtual or stored in s3. It is used
 	// to record actions involving files.
 	UserFile struct {
-		sysdb.UUIDEntity
-		User        *users.User       `json:"user,omitempty"`
-		Name        string            `json:"filename"`
-		Content     io.ReadSeeker     `json:"-"`
-		ContentType string            `json:"contentType"`
-		Size        int64             `json:"bytes"`
-		Origin      FileOrigin        `json:"origin,omitempty"`
-		S3Object    *aws.UserS3Object `json:"s3Object,omitempty"`
+		Content     io.ReadSeeker `json:"-"`
 		err         error
+		User        *users.User       `json:"user,omitempty"`
+		S3Object    *aws.UserS3Object `json:"s3Object,omitempty"`
+		Name        string            `json:"filename"`
+		ContentType string            `json:"contentType"`
+		Origin      FileOrigin        `json:"origin,omitempty"`
+		sysdb.UUIDEntity
+		Size int64 `json:"bytes"`
 	}
 
 	// Maps user files to their corresponding S3 objects.

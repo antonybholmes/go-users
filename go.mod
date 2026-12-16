@@ -10,7 +10,7 @@ require (
 	github.com/MicahParks/keyfunc/v3 v3.9.2
 	github.com/antonybholmes/go-sys v0.0.0-20261211224904-e3b6f2e892d9
 	github.com/antonybholmes/go-web v0.0.0-20261211203317-a2c92c74b6f2
-	github.com/gin-contrib/sessions v1.1.4
+	github.com/gin-contrib/sessions v1.1.5
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golang-jwt/jwt/v5 v5.4.0

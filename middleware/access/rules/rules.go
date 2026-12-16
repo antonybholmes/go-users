@@ -29,7 +29,8 @@ type (
 
 	AccessMethod struct {
 		// The HTTP method type (GET, POST, PUT, DELETE) for this access method
-		Type MethodType `json:"type"`
+		MethodTypes []MethodType `json:"types"`
+
 		// The permission tokens required for this access method
 		Tokens []*PermissionToken `json:"tokens"`
 	}
@@ -134,35 +135,38 @@ func NewRuleEngine(filename string) (*RuleEngine, error) {
 		// which method types does this rule apply to e.g. GET, POST etc
 		for _, m := range r.Methods {
 
-			// which types of tokens are accepted for this rule
-			for _, t := range m.Tokens {
+			for _, methodType := range m.MethodTypes {
 
-				permissions := collections.NewSet[string]()
+				// which types of tokens are accepted for this rule
+				for _, t := range m.Tokens {
 
-				// we must add the wildcard version of all permissions
-				// so we will match to users with wildcard permissions as well
-				for _, perm := range t.Permissions {
-					permissions.Add(perm.String())
-					permissions.Add(perm.Wildcard().String())
-				}
+					permissions := collections.NewSet[string]()
 
-				if isExact {
-					re.rules[makeExactPathRuleKey(m.Type, t.Type, r.Audience, path)] = Rule{
-						Path:        path,
-						Permissions: permissions,
-					}
-				} else {
-					/// for the particular permission key keep a collection of rules
-					// to match against
-					key := makeWildcardRuleKey(m.Type, t.Type, r.Audience)
-
-					if re.wildcardRules[key] == nil {
-						re.wildcardRules[key] = make(map[string]Rule)
+					// we must add the wildcard version of all permissions
+					// so we will match to users with wildcard permissions as well
+					for _, perm := range t.Permissions {
+						permissions.Add(perm.String())
+						permissions.Add(perm.Wildcard().String())
 					}
 
-					re.wildcardRules[key][path] = Rule{
-						Path:        path,
-						Permissions: permissions,
+					if isExact {
+						re.rules[makeExactPathRuleKey(methodType, t.Type, r.Audience, path)] = Rule{
+							Path:        path,
+							Permissions: permissions,
+						}
+					} else {
+						/// for the particular permission key keep a collection of rules
+						// to match against
+						key := makeWildcardRuleKey(methodType, t.Type, r.Audience)
+
+						if re.wildcardRules[key] == nil {
+							re.wildcardRules[key] = make(map[string]Rule)
+						}
+
+						re.wildcardRules[key][path] = Rule{
+							Path:        path,
+							Permissions: permissions,
+						}
 					}
 				}
 			}

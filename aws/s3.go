@@ -10,16 +10,15 @@ import (
 
 type (
 	UserS3Bucket struct {
-		sysdb.UUIDEntity
 		awsweb.S3Bucket
-		// Shadows UUIDEntity.Name and exposes the bucket name in JSON.
 		Name string `db:"name" json:"name"`
+		sysdb.UUIDEntity
 	}
 
 	UserS3Object struct {
-		sysdb.UUIDEntity
 		Bucket *UserS3Bucket `json:"bucket,omitempty"`
 		Key    string        `json:"key,omitempty"`
+		sysdb.UUIDEntity
 	}
 )
 

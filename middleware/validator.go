@@ -11,6 +11,7 @@ import (
 	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
+	webquery "github.com/antonybholmes/go-web/query"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -23,7 +24,7 @@ import (
 
 type (
 	Validator struct {
-		UserDB      users.UserDB
+		//UserDB      users.UserDB
 		Err         error
 		c           *gin.Context
 		Address     *mail.Address
@@ -31,13 +32,9 @@ type (
 		AuthUser    *users.User
 		Claims      *token.AuthUserJwtClaims
 		Page        *sysdb.RecordPage
-		IDs         []uuid.UUID
-		ID          uuid.UUID
-	}
 
-	PageQueryParams struct {
-		Page     int `form:"page,default=1" binding:"min=1"`
-		PageSize int `form:"page_size,default=20" binding:"min=1,max=100"`
+		IDs []uuid.UUID
+		ID  uuid.UUID
 	}
 
 	// We want to extract a list of UUIDs from the query/param string.
@@ -50,11 +47,11 @@ type (
 	}
 )
 
-func NewValidator(c *gin.Context, userDB users.UserDB) *Validator {
+func NewValidator(c *gin.Context) *Validator {
 	return &Validator{
-		c:      c,
-		UserDB: userDB,
-		Page:   sysdb.DefaultRecordPage,
+		c: c,
+
+		Page: sysdb.DefaultRecordPage,
 	}
 
 }
@@ -140,13 +137,13 @@ func (v *Validator) CheckEmailIsWellFormed() *Validator {
 	return v
 }
 
-func (v *Validator) LoadAuthUserFromId() *Validator {
+func (v *Validator) LoadAuthUserFromBodyID(userDB users.UserDB) *Validator {
 
 	if v.Err != nil {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserById(v.c.Request.Context(), v.UserBodyReq.ID)
+	authUser, err := userDB.FindUserById(v.c.Request.Context(), v.UserBodyReq.ID)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -157,14 +154,14 @@ func (v *Validator) LoadAuthUserFromId() *Validator {
 	return v
 }
 
-func (v *Validator) LoadAuthUserFromEmail() *Validator {
+func (v *Validator) LoadAuthUserFromEmail(userDB users.UserDB) *Validator {
 	v.CheckEmailIsWellFormed()
 
 	if v.Err != nil {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserByEmail(v.c.Request.Context(), v.Address)
+	authUser, err := userDB.FindUserByEmail(v.c.Request.Context(), v.Address)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -176,14 +173,14 @@ func (v *Validator) LoadAuthUserFromEmail() *Validator {
 
 }
 
-func (v *Validator) LoadAuthUserFromUsername() *Validator {
+func (v *Validator) LoadAuthUserFromUsername(userDB users.UserDB) *Validator {
 	v.ParseSignInRequestBody()
 
 	if v.Err != nil {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserByUsername(v.c.Request.Context(), v.UserBodyReq.Username)
+	authUser, err := userDB.FindUserByUsername(v.c.Request.Context(), v.UserBodyReq.Username)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -271,7 +268,7 @@ func (v *Validator) LoadTokenClaims() *Validator {
 // If claims are supplied, this step is skipped. This is so this function can
 // be nested in other call backs that may have already extracted the claims
 // without having to repeat this part.
-func (v *Validator) LoadAuthUserFromToken() *Validator {
+func (v *Validator) LoadAuthUserFromToken(userDB users.UserDB) *Validator {
 	v.LoadTokenClaims()
 
 	if v.Err != nil {
@@ -285,13 +282,32 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 		return v
 	}
 
-	authUser, err := v.UserDB.FindUserById(v.c.Request.Context(), userId)
+	authUser, err := userDB.FindUserById(v.c.Request.Context(), userId)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
 	} else {
 		v.AuthUser = authUser
 	}
+
+	return v
+}
+
+func (v *Validator) LoadUserFromToken() *Validator {
+	v.LoadTokenClaims()
+
+	if v.Err != nil {
+		return v
+	}
+
+	userId, err := uuid.Parse(v.Claims.Subject)
+
+	if err != nil {
+		v.Err = err
+		return v
+	}
+
+	v.AuthUser = &users.User{ID: userId}
 
 	return v
 }
@@ -331,7 +347,7 @@ func (v *Validator) CheckPageQuery() *Validator {
 		return v
 	}
 
-	var params PageQueryParams
+	var params webquery.PageQueryParams
 	if err := v.c.ShouldBindQuery(&params); err != nil {
 		v.Err = err
 		return v
@@ -359,6 +375,7 @@ func (v *Validator) CheckUUIDListQuery() *Validator {
 	return v
 }
 
+// CheckUUIDListBody parses the ids JSON body as a list of UUIDs.
 func (v *Validator) CheckUUIDListBody() *Validator {
 	if v.Err != nil {
 		return v
@@ -375,6 +392,7 @@ func (v *Validator) CheckUUIDListBody() *Validator {
 	return v
 }
 
+// CheckUUIDParam parses the id URI parameter as a UUID, i.e. /:id/ which must be a valid UUID.
 func (v *Validator) CheckUUIDParam() *Validator {
 	if v.Err != nil {
 		return v
@@ -387,6 +405,26 @@ func (v *Validator) CheckUUIDParam() *Validator {
 	}
 
 	v.ID = params.ID
+
+	return v
+}
+
+// Load user from /:id/ URI parameter.
+func (v *Validator) LoadAuthUserFromID(userDB users.UserDB) *Validator {
+
+	v.CheckUUIDParam()
+
+	if v.Err != nil {
+		return v
+	}
+
+	authUser, err := userDB.FindUserById(v.c.Request.Context(), v.ID)
+
+	if err != nil {
+		v.Err = users.ErrUserDoesNotExist
+	} else {
+		v.AuthUser = authUser
+	}
 
 	return v
 }

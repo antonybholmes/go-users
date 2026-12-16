@@ -54,7 +54,7 @@ type (
 	UserDB interface {
 		NumUsers(ctx context.Context) (int, error)
 
-		Users(ctx context.Context, records int, offset int) ([]*User, error)
+		Users(ctx context.Context, page *sysdb.RecordPage) ([]*User, error)
 
 		DeleteUser(ctx context.Context, id uuid.UUID) error
 
@@ -67,13 +67,14 @@ type (
 		// Find user by their uuid (public ID)
 		FindUserById(ctx context.Context, id uuid.UUID) (*User, error)
 
-		FindUserByApiKey(ctx context.Context, key string) (*User, error)
+		FindUserByApiKey(ctx context.Context, key uuid.UUID) (*User, error)
 
 		Roles(ctx context.Context) ([]*RBACRole, error)
 		Groups(ctx context.Context) ([]*RBACGroup, error)
 
 		FindRoleByName(ctx context.Context, name string) (*RBACRole, error)
-		FindGroupById(ctx context.Context, id string) (*RBACGroup, error)
+		FindRoleById(ctx context.Context, id uuid.UUID) (*RBACRole, error)
+		FindGroupById(ctx context.Context, id uuid.UUID) (*RBACGroup, error)
 		FindGroupByName(ctx context.Context, name string) (*RBACGroup, error)
 
 		// Mark a user's email as verified
@@ -112,7 +113,7 @@ type (
 		// set a user's groups
 		SetUserGroups(ctx context.Context,
 			user *User,
-			groups []string,
+			groups []uuid.UUID,
 			adminMode bool) error
 
 		// add a group to a user
