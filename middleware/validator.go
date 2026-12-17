@@ -383,6 +383,7 @@ func (v *Validator) CheckUUIDListBody() *Validator {
 	if v.Err != nil {
 		return v
 	}
+
 	params := UUIDListQuery{
 		IDs: []uuid.UUID{},
 	}
