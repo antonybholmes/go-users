@@ -30,6 +30,7 @@ type (
 		Email       string `json:"email" binding:"lowercase,email"`
 		PictureUrl  string `json:"pictureUrl" binding:"omitempty,http_url,max=2048"`
 		Password    string `json:"password" binding:"omitempty,min=16,printascii"`
+		Timezone    string `json:"timezone" binding:"omitempty,timezone,max=128"`
 		web.RedirectUrlReq
 		OTP             string      `json:"otp"`
 		Name            string      `json:"name" binding:"omitempty,min=2,max=64"`

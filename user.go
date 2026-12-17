@@ -44,6 +44,7 @@ type (
 		Username string `json:"username,omitempty"`
 
 		PictureUrl     string          `json:"pictureUrl,omitempty"`
+		Timezone       string          `json:"timezone,omitempty"`
 		HashedPassword string          `json:"-"`
 		Groups         []*RBACGroup    `json:"groups,omitempty"`
 		AuthProviders  []*AuthProvider `json:"authProviders,omitempty"`
@@ -124,7 +125,7 @@ type (
 		// create a new api key for a user, adminMode allows creating keys for other users
 		CreateApiKeyForUser(ctx context.Context, user *User, adminMode bool) error
 
-		CreateUserFromSignup(ctx context.Context, user *UserBodyReq) (*User, error)
+		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, timezone *time.Location) (*User, error)
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
@@ -132,19 +133,20 @@ type (
 			email *mail.Address,
 			name string,
 			pictureUrl string,
-			authProvider string) (*User, error)
+			authProvider string,
+			timezone *time.Location) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
-		CreateOrUpdateUser(ctx context.Context,
-			email *mail.Address,
-			userName string,
-			password string,
-			name string,
-			pictureUrl string,
-			emailIsVerified bool,
-			authProvider string,
-			adminMode bool) (*User, error)
+		// CreateOrUpdateUser(ctx context.Context,
+		// 	email *mail.Address,
+		// 	userName string,
+		// 	password string,
+		// 	name string,
+		// 	pictureUrl string,
+		// 	emailIsVerified bool,
+		// 	authProvider string,
+		// 	adminMode bool) (*User, error)
 
 		CreateUser(ctx context.Context,
 			email *mail.Address,
@@ -154,7 +156,8 @@ type (
 			pictureUrl string,
 			emailIsVerified bool,
 			authProvider string,
-			adminMode bool) (*User, error)
+			adminMode bool,
+			timezone *time.Location) (*User, error)
 	}
 )
 

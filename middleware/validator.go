@@ -3,6 +3,7 @@ package middleware
 import (
 	"errors"
 	"net/mail"
+	"time"
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
@@ -11,6 +12,7 @@ import (
 	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
+	webmiddleware "github.com/antonybholmes/go-web/middleware"
 	webquery "github.com/antonybholmes/go-web/query"
 
 	"github.com/gin-contrib/sessions"
@@ -32,6 +34,7 @@ type (
 		AuthUser    *users.User
 		Claims      *token.AuthUserJwtClaims
 		Page        *sysdb.RecordPage
+		Timezone    *time.Location
 
 		IDs []uuid.UUID
 		ID  uuid.UUID
@@ -133,6 +136,23 @@ func (v *Validator) CheckEmailIsWellFormed() *Validator {
 	} else {
 		v.Address = address
 	}
+
+	return v
+}
+
+func (v *Validator) CheckTimezone() *Validator {
+
+	if v.Err != nil {
+		return v
+	}
+
+	timezone, err := webmiddleware.GetTimezone(v.c)
+
+	if err != nil {
+		v.Err = err
+	}
+
+	v.Timezone = timezone
 
 	return v
 }
