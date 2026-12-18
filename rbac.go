@@ -14,7 +14,9 @@ type (
 		Permissions []string `json:"permissions"`
 	}
 
-	RBACEntity sysdb.UUIDEntity
+	RBACEntity sysdb.UUIDEntityNoJSONID
+
+	RBACPermission RBACEntity
 
 	// RBACEntity struct {
 	// 	Id          string `json:"id"`
@@ -30,7 +32,7 @@ type (
 
 	RBACRole struct {
 		RBACEntity
-		Permissions []*RBACEntity `json:"permissions"`
+		Permissions []*RBACPermission `json:"permissions"`
 	}
 
 	RBACGroup struct {

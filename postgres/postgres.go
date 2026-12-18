@@ -468,13 +468,19 @@ func (pgdb *PostgresUserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID)
 	return pgdb.FindUserById(ctx, userId)
 }
 
-func (pgdb *PostgresUserDB) addGroupsToUser(ctx context.Context, tx pgx.Tx, authUser *users.User) error {
+func (pgdb *PostgresUserDB) addGroupsToUser(ctx context.Context,
+	tx pgx.Tx,
+	authUser *users.User) error {
 
 	groups, err := pgdb.userGroups(ctx, tx, authUser.ID)
 
 	if err != nil {
 		return err
 	}
+
+	log.Debug().Msgf("adding groups to user %s, count %d", authUser.ID, len(groups))
+
+	log.Debug().Msgf("groups: %+v", groups[0])
 
 	authUser.Groups = groups //append(authUser.Groups, groups...)
 
@@ -562,7 +568,7 @@ func (pgdb *PostgresUserDB) userGroups(ctx context.Context,
 
 	var currentGroup *users.RBACGroup = nil
 	var currentRole *users.RBACRole = nil
-	var currentPermission *users.RBACEntity = nil
+	var currentPermission *users.RBACPermission = nil
 
 	var groupId uuid.UUID
 	var group string
@@ -598,12 +604,12 @@ func (pgdb *PostgresUserDB) userGroups(ctx context.Context,
 			currentRole = &users.RBACRole{}
 			currentRole.ID = roleId
 			currentRole.Name = role
-			currentRole.Permissions = make([]*users.RBACEntity, 0, 10)
+			currentRole.Permissions = make([]*users.RBACPermission, 0, 10)
 
 			currentGroup.Roles = append(currentGroup.Roles, currentRole)
 		}
 
-		currentPermission = &users.RBACEntity{}
+		currentPermission = &users.RBACPermission{}
 		currentPermission.ID = permissionId
 		currentPermission.Name = permission
 

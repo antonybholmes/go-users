@@ -26,17 +26,16 @@ type (
 	// privileges are required to user info though users can
 	// update some of their own info such as name.
 	UserBodyReq struct {
-		NewPassword string `json:"newPassword" binding:"omitempty,min=16,printascii"`
-		//Username    string `json:"username" binding:"lowercase,email|alphanum,max=128"`
 		Email      *webforms.EmailAddress `json:"email" binding:"lowercase,email"`
+		OTP        string                 `json:"otp"`
 		PictureUrl string                 `json:"pictureUrl" binding:"omitempty,http_url,max=2048"`
 		Password   string                 `json:"password" binding:"omitempty,min=16,printascii"`
 		Timezone   string                 `json:"timezone" binding:"omitempty,timezone,max=128"`
 		web.RedirectUrlReq
-		OTP             string      `json:"otp"`
+		NewPassword     string      `json:"newPassword" binding:"omitempty,min=16,printascii"`
 		Name            string      `json:"name" binding:"omitempty,min=2,max=64"`
-		ApiKey          uuid.UUID   `json:"apiKey"`
 		Groups          []uuid.UUID `json:"groups"`
+		ApiKey          uuid.UUID   `json:"apiKey"`
 		ID              uuid.UUID   `json:"id"`
 		EmailIsVerified bool        `json:"emailIsVerified"`
 		StaySignedIn    bool        `json:"staySignedIn"`

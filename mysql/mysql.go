@@ -486,7 +486,7 @@ func (mydb *MySQLUserDB) UserGroups(user *users.User) ([]*users.RBACGroup, error
 
 	var currentGroup *users.RBACGroup = nil
 	var currentRole *users.RBACRole = nil
-	var currentPermission *users.RBACEntity = nil
+	var currentPermission *users.RBACPermission = nil
 
 	var groupId uuid.UUID
 	var group string
@@ -529,12 +529,12 @@ func (mydb *MySQLUserDB) UserGroups(user *users.User) ([]*users.RBACGroup, error
 			currentRole = &users.RBACRole{}
 			currentRole.ID = roleId
 			currentRole.Name = role
-			currentRole.Permissions = make([]*users.RBACEntity, 0, 10)
+			currentRole.Permissions = make([]*users.RBACPermission, 0, 10)
 
 			currentGroup.Roles = append(currentGroup.Roles, currentRole)
 		}
 
-		currentPermission = &users.RBACEntity{}
+		currentPermission = &users.RBACPermission{}
 		currentPermission.ID = permissionId
 		currentPermission.Name = permission
 

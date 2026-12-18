@@ -18,35 +18,30 @@ import (
 
 type (
 	JwtInfo struct {
-		UserId  uuid.UUID `json:"userId"`
 		Type    string    `json:"type"`
 		Expires string    `json:"expires"`
+		UserId  uuid.UUID `json:"userId"`
 	}
 
 	AuthProvider sysdb.UUIDEntity
 
 	UserAuthProvider struct {
-		sysdb.UUIDEntity
 		UserId       *User         `json:"user"`
 		AuthProvider *AuthProvider `json:"authProvider"`
+		sysdb.UUIDEntity
 	}
 
 	User struct {
+		EmailVerifiedAt *time.Time             `json:"-"`
+		Email           *webforms.EmailAddress `json:"email,omitempty"`
+		Location        *webloc.Location       `json:"location,omitempty"`
+		PictureUrl      string                 `json:"pictureUrl,omitempty"`
+		HashedPassword  string                 `json:"-"`
 		sysdb.UUIDEntity
-
-		EmailVerifiedAt *time.Time `json:"-"`
-
-		Email *webforms.EmailAddress `json:"email,omitempty"`
-		//Username string `json:"username,omitempty"`
-
-		PictureUrl string `json:"pictureUrl,omitempty"`
-
-		HashedPassword string           `json:"-"`
-		Groups         []*RBACGroup     `json:"groups,omitempty"`
-		AuthProviders  []*AuthProvider  `json:"authProviders,omitempty"`
-		ApiKeys        []uuid.UUID      `json:"apiKeys,omitempty"`
-		IsLocked       bool             `json:"isLocked,omitempty"`
-		Location       *webloc.Location `json:"location,omitempty"`
+		Groups        []*RBACGroup    `json:"groups,omitempty"`
+		AuthProviders []*AuthProvider `json:"authProviders,omitempty"`
+		ApiKeys       []uuid.UUID     `json:"apiKeys,omitempty"`
+		IsLocked      bool            `json:"isLocked,omitempty"`
 	}
 
 	UserDB interface {
