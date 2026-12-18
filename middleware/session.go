@@ -16,7 +16,7 @@ type SessionInfo struct {
 	AuthUser  *users.User `json:"user"`
 	CreatedAt string      `json:"createdAt"`
 	ExpiresAt string      `json:"expiresAt"`
-	CsrfToken string      `json:"csrfToken"`
+	CsrfToken string      `json:"csrfToken,omitempty"`
 	IsValid   bool        `json:"valid"`
 }
 
