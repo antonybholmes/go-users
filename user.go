@@ -13,6 +13,7 @@ import (
 	"github.com/antonybholmes/go-sys"
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-web"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -43,13 +44,14 @@ type (
 		Email    string `json:"email,omitempty"`
 		Username string `json:"username,omitempty"`
 
-		PictureUrl     string          `json:"pictureUrl,omitempty"`
-		Timezone       string          `json:"timezone,omitempty"`
+		PictureUrl string `json:"pictureUrl,omitempty"`
+
 		HashedPassword string          `json:"-"`
 		Groups         []*RBACGroup    `json:"groups,omitempty"`
 		AuthProviders  []*AuthProvider `json:"authProviders,omitempty"`
 		ApiKeys        []string        `json:"apiKeys,omitempty"`
 		IsLocked       bool            `json:"isLocked,omitempty"`
+		Location       *web.Location   `json:"location,omitempty"`
 	}
 
 	UserDB interface {
@@ -125,7 +127,7 @@ type (
 		// create a new api key for a user, adminMode allows creating keys for other users
 		CreateApiKeyForUser(ctx context.Context, user *User, adminMode bool) error
 
-		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, timezone *time.Location) (*User, error)
+		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, location *web.Location) (*User, error)
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
@@ -134,7 +136,7 @@ type (
 			name string,
 			pictureUrl string,
 			authProvider string,
-			timezone *time.Location) (*User, error)
+			timezone *web.Location) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
@@ -157,7 +159,7 @@ type (
 			emailIsVerified bool,
 			authProvider string,
 			adminMode bool,
-			timezone *time.Location) (*User, error)
+			timezone *web.Location) (*User, error)
 	}
 )
 

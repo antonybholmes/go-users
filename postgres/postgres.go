@@ -12,6 +12,7 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-web"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -31,6 +32,9 @@ const (
 		picture_url,
 		is_locked, 
 		password,
+		region,
+		city,
+		country,
 		timezone,
 		email_verified_at, 
 		created_at, 
@@ -89,16 +93,41 @@ const (
 		WHERE u.id = @id::uuid
 		ORDER BY g.name, r.name, p.name`
 
-	InsertOrUpdateUserSql = `INSERT INTO users 
-		(username, email, password, name, picture_url, email_verified_at, timezone) 
-		VALUES (@username, @email, @password, @name, @picture_url, @email_verified_at, @timezone) 
-		ON CONFLICT (username) DO UPDATE SET 
-			email = EXCLUDED.email,
+	// We use null checks on the location fields to avoid overwriting existing values with empty strings
+	InsertOrUpdateUserSql = `INSERT INTO users (
+			username, 
+			email, 
+			password, 
+			name, 
+			picture_url, 
+			email_verified_at,
+			region,
+			city,
+			country,
+			timezone
+		) 
+		VALUES (
+			@username, 
+			@email, 
+			@password, 
+			@name, 
+			@picture_url, 
+			@email_verified_at,
+			@region,
+			@city,
+			@country,
+			@timezone
+		) 
+		ON CONFLICT (email) DO UPDATE SET 
+			username = EXCLUDED.username,
 			password = EXCLUDED.password,
 			name = EXCLUDED.name,
 			picture_url = EXCLUDED.picture_url,
 			email_verified_at = EXCLUDED.email_verified_at,
-			timezone = EXCLUDED.timezone,
+			region  = COALESCE(NULLIF(EXCLUDED.region, ''), users.region),
+			city  = COALESCE(NULLIF(EXCLUDED.city, ''), 	users.city),
+			country = COALESCE(NULLIF(EXCLUDED.country, ''), users.country),
+			timezone = COALESCE(NULLIF(EXCLUDED.timezone, ''), users.timezone),
 			updated_at = now()
 		RETURNING 
 			id,
@@ -108,6 +137,9 @@ const (
 			picture_url,
 			is_locked, 
 			password,
+			region,
+			city,
+			country,
 			timezone,
 			email_verified_at, 
 			created_at, 
@@ -242,8 +274,9 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 	for rows.Next() {
 		// need to initialize slices here to avoid nil
 		authUser := users.User{
-			Groups:  make([]*users.RBACGroup, 0, 5),
-			ApiKeys: make([]string, 0, 5),
+			Groups:   make([]*users.RBACGroup, 0, 5),
+			ApiKeys:  make([]string, 0, 5),
+			Location: &web.Location{},
 		}
 
 		err := rows.Scan(&authUser.ID,
@@ -253,7 +286,10 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
 			&authUser.HashedPassword,
-			&authUser.Timezone,
+			&authUser.Location.Region,
+			&authUser.Location.City,
+			&authUser.Location.Country,
+			&authUser.Location.Timezone,
 			&authUser.EmailVerifiedAt,
 			&authUser.CreatedAt,
 			&authUser.UpdatedAt)
@@ -359,7 +395,7 @@ func (pgdb *PostgresUserDB) findUser(ctx context.Context,
 	sql string,
 	sqlParams pgx.NamedArgs) (*users.User, error) {
 
-	var authUser users.User
+	authUser := users.User{Location: &web.Location{}}
 
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
@@ -374,7 +410,10 @@ func (pgdb *PostgresUserDB) findUser(ctx context.Context,
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
 			&authUser.HashedPassword,
-			&authUser.Timezone,
+			&authUser.Location.Region,
+			&authUser.Location.City,
+			&authUser.Location.Country,
+			&authUser.Location.Timezone,
 			&authUser.EmailVerifiedAt,
 			&authUser.CreatedAt,
 			&authUser.UpdatedAt)
@@ -913,7 +952,7 @@ func (pgdb *PostgresUserDB) CreateApiKeyForUser(ctx context.Context,
 
 func (pgdb *PostgresUserDB) CreateUserFromSignup(ctx context.Context,
 	user *users.UserBodyReq,
-	timezone *time.Location) (*users.User, error) {
+	location *web.Location) (*users.User, error) {
 	email, err := mail.ParseAddress(user.Email)
 
 	if err != nil {
@@ -937,7 +976,7 @@ func (pgdb *PostgresUserDB) CreateUserFromSignup(ctx context.Context,
 		false,
 		"edb",
 		false,
-		timezone)
+		location)
 }
 
 // Gets the user info from the database and auto creates user if
@@ -947,7 +986,7 @@ func (pgdb *PostgresUserDB) CreateUserFromOAuth2(ctx context.Context,
 	name string,
 	pictureUrl string,
 	authProvider string,
-	timezone *time.Location) (*users.User, error) {
+	location *web.Location) (*users.User, error) {
 	//authUser, err := pgdb.FindUserByEmail(email)
 
 	//if err == nil {
@@ -957,7 +996,7 @@ func (pgdb *PostgresUserDB) CreateUserFromOAuth2(ctx context.Context,
 	log.Debug().Msgf("create user from oauth2 %s %s %s", email.Address, name, pictureUrl)
 
 	// user does not exist so create. We trust oauth2 so run in admin mode to bypass locked check and set email as verified
-	return pgdb.CreateUser(ctx, email, email.Address, "", name, pictureUrl, true, authProvider, true, timezone)
+	return pgdb.CreateUser(ctx, email, email.Address, "", name, pictureUrl, true, authProvider, true, location)
 
 }
 
@@ -1069,7 +1108,7 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 	emailIsVerified bool,
 	authProvider string,
 	adminMode bool,
-	timezone *time.Location) (*users.User, error) {
+	location *web.Location) (*users.User, error) {
 
 	err := users.CheckPassword(password)
 
@@ -1092,13 +1131,14 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 
 	// we can check if row was inserted or updated using the returned 'inserted' boolean
 	var inserted bool
-	authUser := users.User{}
+
+	authUser := users.User{Location: location.Copy()}
 
 	txRun := sysdb.NewTxRun(pgdb.Pool)
 
 	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 
-		log.Debug().Msgf("create user with timezone %v %v", userName, timezone)
+		log.Debug().Msgf("create user with timezone %s %s", userName, location.Timezone.String())
 
 		err = pgdb.Pool.QueryRow(ctx,
 			InsertOrUpdateUserSql,
@@ -1109,7 +1149,10 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 				"name":              name,
 				"picture_url":       pictureUrl,
 				"email_verified_at": emailVerifiedAt,
-				"timezone":          timezone,
+				"region":            location.Region,
+				"city":              location.City,
+				"country":           location.Country,
+				"timezone":          location.Timezone,
 			},
 		).Scan(
 			&authUser.ID,
@@ -1119,7 +1162,10 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
 			&authUser.HashedPassword,
-			&authUser.Timezone,
+			&authUser.Location.Region,
+			&authUser.Location.City,
+			&authUser.Location.Country,
+			&authUser.Location.Timezone,
 			&authUser.EmailVerifiedAt,
 			&authUser.CreatedAt,
 			&authUser.UpdatedAt,

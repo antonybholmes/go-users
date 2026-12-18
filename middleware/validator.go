@@ -3,7 +3,6 @@ package middleware
 import (
 	"errors"
 	"net/mail"
-	"time"
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
@@ -34,7 +33,8 @@ type (
 		AuthUser    *users.User
 		Claims      *token.AuthUserJwtClaims
 		Page        *sysdb.RecordPage
-		Timezone    *time.Location
+		//Timezone    *time.Location
+		Location *web.Location
 
 		IDs []uuid.UUID
 		ID  uuid.UUID
@@ -140,19 +140,36 @@ func (v *Validator) CheckEmailIsWellFormed() *Validator {
 	return v
 }
 
-func (v *Validator) CheckTimezone() *Validator {
+// func (v *Validator) CheckTimezone() *Validator {
+
+// 	if v.Err != nil {
+// 		return v
+// 	}
+
+// 	timezone, err := webmiddleware.GetTimezone(v.c)
+
+// 	if err != nil {
+// 		v.Err = err
+// 	}
+
+// 	v.Timezone = timezone
+
+// 	return v
+// }
+
+func (v *Validator) CheckLocation() *Validator {
 
 	if v.Err != nil {
 		return v
 	}
 
-	timezone, err := webmiddleware.GetTimezone(v.c)
+	location, err := webmiddleware.GetLocation(v.c)
 
 	if err != nil {
 		v.Err = err
 	}
 
-	v.Timezone = timezone
+	v.Location = location
 
 	return v
 }
@@ -235,7 +252,7 @@ func (v *Validator) LoadAuthUserFromSession() *Validator {
 	return v
 }
 
-func (v *Validator) CheckAuthUserIsLoaded() *Validator {
+func (v *Validator) AuthUserIsLoaded() *Validator {
 	if v.Err != nil {
 		return v
 	}
@@ -247,8 +264,8 @@ func (v *Validator) CheckAuthUserIsLoaded() *Validator {
 	return v
 }
 
-func (v *Validator) CheckUserHasVerifiedEmailAddress() *Validator {
-	v.CheckAuthUserIsLoaded()
+func (v *Validator) UserHasVerifiedEmailAddress() *Validator {
+	v.AuthUserIsLoaded()
 
 	if v.Err != nil {
 		return v
