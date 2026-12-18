@@ -4,6 +4,7 @@ import (
 	"uuid"
 
 	"github.com/antonybholmes/go-web"
+	webforms "github.com/antonybholmes/go-web/forms"
 )
 
 type (
@@ -27,10 +28,10 @@ type (
 	UserBodyReq struct {
 		NewPassword string `json:"newPassword" binding:"omitempty,min=16,printascii"`
 		//Username    string `json:"username" binding:"lowercase,email|alphanum,max=128"`
-		Email      *web.EmailAddress `json:"email" binding:"lowercase,email"`
-		PictureUrl string            `json:"pictureUrl" binding:"omitempty,http_url,max=2048"`
-		Password   string            `json:"password" binding:"omitempty,min=16,printascii"`
-		Timezone   string            `json:"timezone" binding:"omitempty,timezone,max=128"`
+		Email      *webforms.EmailAddress `json:"email" binding:"lowercase,email"`
+		PictureUrl string                 `json:"pictureUrl" binding:"omitempty,http_url,max=2048"`
+		Password   string                 `json:"password" binding:"omitempty,min=16,printascii"`
+		Timezone   string                 `json:"timezone" binding:"omitempty,timezone,max=128"`
 		web.RedirectUrlReq
 		OTP             string      `json:"otp"`
 		Name            string      `json:"name" binding:"omitempty,min=2,max=64"`

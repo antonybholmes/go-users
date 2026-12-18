@@ -11,27 +11,24 @@ import (
 
 	"github.com/antonybholmes/go-sys"
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-web"
+	webforms "github.com/antonybholmes/go-web/forms"
+	webloc "github.com/antonybholmes/go-web/location"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type (
 	JwtInfo struct {
-		UserId  string `json:"userId"`
-		Type    string `json:"type"`
-		Expires string `json:"expires"`
+		UserId  uuid.UUID `json:"userId"`
+		Type    string    `json:"type"`
+		Expires string    `json:"expires"`
 	}
 
-	AuthProvider struct {
-		UpdatedAt *time.Time `json:"updatedAt"`
-		Id        string     `json:"id"`
-		Name      string     `json:"name"`
-	}
+	AuthProvider sysdb.UUIDEntity
 
 	UserAuthProvider struct {
+		sysdb.UUIDEntity
 		UserId       *User         `json:"user"`
 		AuthProvider *AuthProvider `json:"authProvider"`
-		Id           string        `json:"id"`
 	}
 
 	User struct {
@@ -39,17 +36,17 @@ type (
 
 		EmailVerifiedAt *time.Time `json:"-"`
 
-		Email *web.EmailAddress `json:"email,omitempty"`
+		Email *webforms.EmailAddress `json:"email,omitempty"`
 		//Username string `json:"username,omitempty"`
 
 		PictureUrl string `json:"pictureUrl,omitempty"`
 
-		HashedPassword string          `json:"-"`
-		Groups         []*RBACGroup    `json:"groups,omitempty"`
-		AuthProviders  []*AuthProvider `json:"authProviders,omitempty"`
-		ApiKeys        []string        `json:"apiKeys,omitempty"`
-		IsLocked       bool            `json:"isLocked,omitempty"`
-		Location       *web.Location   `json:"location,omitempty"`
+		HashedPassword string           `json:"-"`
+		Groups         []*RBACGroup     `json:"groups,omitempty"`
+		AuthProviders  []*AuthProvider  `json:"authProviders,omitempty"`
+		ApiKeys        []uuid.UUID      `json:"apiKeys,omitempty"`
+		IsLocked       bool             `json:"isLocked,omitempty"`
+		Location       *webloc.Location `json:"location,omitempty"`
 	}
 
 	UserDB interface {
@@ -61,7 +58,7 @@ type (
 
 		// find a user by their email address, returns
 		// an error if not found
-		FindUserByEmail(ctx context.Context, email *web.EmailAddress) (*User, error)
+		FindUserByEmail(ctx context.Context, email *webforms.EmailAddress) (*User, error)
 
 		//FindUserByUsername(ctx context.Context, username string) (*User, error)
 
@@ -103,7 +100,7 @@ type (
 		// change a user's email address
 		SetEmailAddress(ctx context.Context,
 			user *User,
-			address *web.EmailAddress,
+			address *webforms.EmailAddress,
 			adminMode bool) error
 
 		SetPictureUrl(ctx context.Context,
@@ -125,16 +122,16 @@ type (
 		// create a new api key for a user, adminMode allows creating keys for other users
 		CreateApiKeyForUser(ctx context.Context, user *User, adminMode bool) error
 
-		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, location *web.Location) (*User, error)
+		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, location *webloc.Location) (*User, error)
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
 		CreateUserFromOAuth2(ctx context.Context,
-			email *web.EmailAddress,
+			email *webforms.EmailAddress,
 			name string,
 			pictureUrl string,
 			authProvider string,
-			timezone *web.Location) (*User, error)
+			timezone *webloc.Location) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
@@ -149,7 +146,7 @@ type (
 		// 	adminMode bool) (*User, error)
 
 		CreateUser(ctx context.Context,
-			email *web.EmailAddress,
+			email *webforms.EmailAddress,
 			//userName string,
 			password string,
 			name string,
@@ -157,7 +154,7 @@ type (
 			emailIsVerified bool,
 			authProvider string,
 			adminMode bool,
-			timezone *web.Location) (*User, error)
+			timezone *webloc.Location) (*User, error)
 	}
 )
 
@@ -207,7 +204,7 @@ var (
 // 	return &mail.Address{Name: user.Name, Address: user.Email}
 // }
 
-func NewBasicUser(id uuid.UUID, email *web.EmailAddress) *User {
+func NewBasicUser(id uuid.UUID, email *webforms.EmailAddress) *User {
 	return &User{
 		ID:    id,
 		Email: email,

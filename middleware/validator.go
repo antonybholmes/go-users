@@ -4,10 +4,13 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/antonybholmes/go-web"
+	webforms "github.com/antonybholmes/go-web/forms"
+
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/token"
-	"github.com/antonybholmes/go-web"
+	webloc "github.com/antonybholmes/go-web/location"
 	"github.com/antonybholmes/go-web/middleware"
 	webmiddleware "github.com/antonybholmes/go-web/middleware"
 	webquery "github.com/antonybholmes/go-web/query"
@@ -26,13 +29,13 @@ type (
 		//UserDB      users.UserDB
 		Err         error
 		c           *gin.Context
-		Email       *web.EmailAddress
+		Email       *webforms.EmailAddress
 		UserBodyReq *users.UserBodyReq
 		AuthUser    *users.User
 		Claims      *token.AuthUserJwtClaims
 		Page        *sysdb.RecordPage
 		//Timezone    *time.Location
-		Location *web.Location
+		Location *webloc.Location
 
 		IDs []uuid.UUID
 		ID  uuid.UUID

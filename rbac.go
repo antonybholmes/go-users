@@ -1,10 +1,11 @@
 package users
 
 import (
-	"fmt"
 	"slices"
+	"uuid"
 
 	"github.com/antonybholmes/go-sys/collections"
+	sysdb "github.com/antonybholmes/go-sys/db"
 )
 
 type (
@@ -13,11 +14,13 @@ type (
 		Permissions []string `json:"permissions"`
 	}
 
-	RBACEntity struct {
-		Id          string `json:"id"`
-		Name        string `json:"name"`
-		Description string `json:"description,omitempty"`
-	}
+	RBACEntity sysdb.UUIDEntity
+
+	// RBACEntity struct {
+	// 	Id          string `json:"id"`
+	// 	Name        string `json:"name"`
+	// 	Description string `json:"description,omitempty"`
+	// }
 
 	// RBACPermission struct {
 	// 	RBACEntity
@@ -128,16 +131,16 @@ func UserHasWebLoginInRole(user *User) bool {
 func GetRolesFromUser(user *User) []*Role {
 	ret := make([]*Role, 0, len(user.Groups))
 
-	used := collections.NewSet[string]()
+	used := collections.NewSet[uuid.UUID]()
 
 	for _, g := range user.Groups {
 		for _, r := range g.Roles {
 			// skip if we have already added this role
-			if used.Has(r.Id) {
+			if used.Has(r.ID) {
 				continue
 			}
 
-			used.Add(r.Id)
+			used.Add(r.ID)
 
 			rp := &Role{
 				Name:        r.Name,
@@ -156,7 +159,7 @@ func GetRolesFromUser(user *User) []*Role {
 }
 
 func FormatRole(roleName, permission string) string {
-	return fmt.Sprintf("%s::%s", roleName, permission)
+	return roleName + "::" + permission
 }
 
 func FlattenRole(role *Role) []string {

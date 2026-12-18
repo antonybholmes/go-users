@@ -9,8 +9,8 @@ import (
 
 	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
-	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
+	webforms "github.com/antonybholmes/go-web/forms"
 	"github.com/antonybholmes/go-web/middleware"
 
 	"github.com/gin-gonic/gin"
@@ -30,14 +30,14 @@ type (
 
 	AuthUserJwtClaims struct {
 		jwt.RegisteredClaims
-		Email              string   `json:"email,omitempty"`
-		Data               string   `json:"dat,omitempty"`
-		OneTimePasscode    string   `json:"otp,omitempty"`
-		Url                string   `json:"url,omitempty"`
-		Type               string   `json:"typ"`
-		Scope              []string `json:"sco,omitempty"`
-		Permissions        []string `json:"per,omitempty"`
-		PermissionsVersion int      `json:"pev,omitempty"`
+		Email              *webforms.EmailAddress `json:"email,omitempty"`
+		Data               string                 `json:"dat,omitempty"`
+		OneTimePasscode    string                 `json:"otp,omitempty"`
+		Url                string                 `json:"url,omitempty"`
+		Type               string                 `json:"typ"`
+		Scope              []string               `json:"sco,omitempty"`
+		Permissions        []string               `json:"per,omitempty"`
+		PermissionsVersion int                    `json:"pev,omitempty"`
 	}
 
 	Auth0TokenClaims struct {
@@ -210,12 +210,12 @@ func (tc *TokenCreator) AccessToken(c *gin.Context,
 // token
 func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 	userId uuid.UUID,
-	email *web.EmailAddress,
+	email *webforms.EmailAddress,
 	audience jwt.ClaimStrings,
 	permissions []string) (string, error) {
 
 	claims := AuthUserJwtClaims{
-		Email:            email.String(),
+		Email:            email,
 		Type:             TokenTypeAccess,
 		Permissions:      permissions,
 		RegisteredClaims: makeDefaultClaimsWithTTL(userId, audience, tc.accessTokenTTL)}
@@ -266,7 +266,7 @@ func (tc *TokenCreator) MakeResetPasswordToken(c *gin.Context,
 func (tc *TokenCreator) MakeResetEmailToken(c *gin.Context,
 	user *users.User,
 	audience jwt.ClaimStrings,
-	email *web.EmailAddress) (string, error) {
+	email *webforms.EmailAddress) (string, error) {
 	claims := AuthUserJwtClaims{
 		Data:             email.Address,
 		Type:             TokenTypeChangeEmail,
@@ -394,10 +394,5 @@ func BasicUserFromJwtUser(claims *AuthUserJwtClaims) (*users.User, error) {
 		return nil, err
 	}
 
-	email, err := web.ParseEmailAddress(claims.Email)
-	if err != nil {
-		return nil, err
-	}
-
-	return users.NewBasicUser(id, email), nil
+	return users.NewBasicUser(id, claims.Email), nil
 }
