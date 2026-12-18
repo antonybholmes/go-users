@@ -83,8 +83,8 @@ func IsRateLimitError(err error) bool {
 	return ok
 }
 
-func makeOTPKey(email string) string {
-	return fmt.Sprintf("opt:email:%s:code", email)
+func makeOTPKey(email *web.EmailAddress) string {
+	return fmt.Sprintf("opt:email:%s:code", email.Address)
 }
 
 func NewDefaultOTP(rdb *redis.Client) *OTP {
@@ -117,7 +117,7 @@ func (otp *OTP) TTL() time.Duration {
 	return otp.ttl
 }
 
-func (otp *OTP) Cache8DigitOTP(email string) (string, error) {
+func (otp *OTP) Cache8DigitOTP(email *web.EmailAddress) (string, error) {
 
 	code, err := Generate8DigitOTP() //Generate6DigitCode()
 
@@ -130,7 +130,7 @@ func (otp *OTP) Cache8DigitOTP(email string) (string, error) {
 
 // CacheOTP creates and caches a 6 digit OTP code in Valkey/Redis for the given email address.
 // It also enforces rate limiting.
-func (otp *OTP) Cache6DigitOTP(email string) (string, error) {
+func (otp *OTP) Cache6DigitOTP(email *web.EmailAddress) (string, error) {
 
 	code, err := Generate6DigitOTP() //Generate6DigitCode()
 
@@ -143,7 +143,7 @@ func (otp *OTP) Cache6DigitOTP(email string) (string, error) {
 
 // CacheOTP creates and caches an OTP code in Valkey/Redis for the given email address.
 // It also enforces rate limiting.
-func (otp *OTP) cacheOTP(email string, code string) (string, error) {
+func (otp *OTP) cacheOTP(email *web.EmailAddress, code string) (string, error) {
 	err := otp.GlobalRateLimitForOTPCachingExceeded()
 
 	if err != nil {
@@ -165,17 +165,17 @@ func (otp *OTP) cacheOTP(email string, code string) (string, error) {
 	return code, nil
 }
 
-func (otp *OTP) deleteOTP(email string) error {
+func (otp *OTP) deleteOTP(email *web.EmailAddress) error {
 	key := makeOTPKey(email)
 	return otp.RedisClient.Del(otp.Context, key).Err()
 }
 
-func (otp *OTP) getOTP(email string) (string, error) {
+func (otp *OTP) getOTP(email *web.EmailAddress) (string, error) {
 	key := makeOTPKey(email)
 	return otp.RedisClient.Get(otp.Context, key).Result()
 }
 
-func (otp *OTP) storeOTP(email string, code string) error {
+func (otp *OTP) storeOTP(email *web.EmailAddress, code string) error {
 	key := makeOTPKey(email)
 
 	log.Debug().Msgf("otp %s %s %s", key, code, otp.ttl)
@@ -183,7 +183,7 @@ func (otp *OTP) storeOTP(email string, code string) error {
 	return otp.RedisClient.Set(otp.Context, key, code, otp.ttl).Err() // expires in 5 mins
 }
 
-func (otp *OTP) ValidateOTP(email string, input string) error {
+func (otp *OTP) ValidateOTP(email *web.EmailAddress, input string) error {
 	// distinguish between an error with redis and when
 	// rate is exceeded
 	err := otp.RateLimitForOTPValidationExceeded(email)
@@ -273,8 +273,8 @@ func (otp *OTP) GlobalRateLimitForOTPCachingExceeded() error {
 }
 
 // limits the number of OTPs that can be sent to an email address
-func (otp *OTP) RateLimitForOTPCachingExceeded(email string) error {
-	key := fmt.Sprintf("otp:email:%s:send:attempts", email)
+func (otp *OTP) RateLimitForOTPCachingExceeded(email *web.EmailAddress) error {
+	key := fmt.Sprintf("otp:email:%s:send:attempts", email.Address)
 
 	attempts, err := otp.RedisClient.Incr(otp.Context, key).Result()
 
@@ -295,8 +295,8 @@ func (otp *OTP) RateLimitForOTPCachingExceeded(email string) error {
 }
 
 // Returns true if rate limit exceeded
-func (otp *OTP) RateLimitForOTPValidationExceeded(email string) error {
-	key := fmt.Sprintf("otp:email:%s:check:attempts", email)
+func (otp *OTP) RateLimitForOTPValidationExceeded(email *web.EmailAddress) error {
+	key := fmt.Sprintf("otp:email:%s:check:attempts", email.Address)
 
 	attempts, err := otp.RedisClient.Incr(otp.Context, key).Result()
 

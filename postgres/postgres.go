@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/mail"
-	"strings"
 	"time"
 	"uuid"
 
@@ -27,7 +25,6 @@ const (
 	SelectUsersSql = `SELECT 
 		id,
 		name, 
-		username, 
 		email,
 		picture_url,
 		is_locked, 
@@ -95,7 +92,6 @@ const (
 
 	// We use null checks on the location fields to avoid overwriting existing values with empty strings
 	InsertOrUpdateUserSql = `INSERT INTO users (
-			username, 
 			email, 
 			password, 
 			name, 
@@ -107,7 +103,6 @@ const (
 			timezone
 		) 
 		VALUES (
-			@username, 
 			@email, 
 			@password, 
 			@name, 
@@ -119,7 +114,6 @@ const (
 			@timezone
 		) 
 		ON CONFLICT (email) DO UPDATE SET 
-			username = EXCLUDED.username,
 			password = EXCLUDED.password,
 			name = EXCLUDED.name,
 			picture_url = EXCLUDED.picture_url,
@@ -281,7 +275,6 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 
 		err := rows.Scan(&authUser.ID,
 			&authUser.Name,
-			&authUser.Username,
 			&authUser.Email,
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
@@ -345,41 +338,41 @@ func (pgdb *PostgresUserDB) DeleteUser(ctx context.Context, id uuid.UUID) error 
 	return nil
 }
 
-func (pgdb *PostgresUserDB) FindUserByEmail(ctx context.Context, email *mail.Address) (*users.User, error) {
+func (pgdb *PostgresUserDB) FindUserByEmail(ctx context.Context, email *web.EmailAddress) (*users.User, error) {
 	if email == nil || email.Address == "" {
 		return nil, users.NewAccountError("email is empty")
 	}
 
 	return pgdb.findUser(ctx,
 		FindUserByEmailSql,
-		pgx.NamedArgs{"email": email.Address})
+		pgx.NamedArgs{"email": email})
 }
 
-func (pgdb *PostgresUserDB) FindUserByUsername(ctx context.Context, username string) (*users.User, error) {
-	if username == "" {
-		return nil, users.NewAccountError("username is empty")
-	}
+// func (pgdb *PostgresUserDB) FindUserByUsername(ctx context.Context, username string) (*users.User, error) {
+// 	if username == "" {
+// 		return nil, users.NewAccountError("username is empty")
+// 	}
 
-	if strings.Contains(username, "@") {
-		email, err := mail.ParseAddress(username)
+// 	if strings.Contains(username, "@") {
+// 		email, err := mail.ParseAddress(username)
 
-		if err != nil {
-			return nil, err
-		}
+// 		if err != nil {
+// 			return nil, err
+// 		}
 
-		return pgdb.FindUserByEmail(ctx, email)
-	}
+// 		return pgdb.FindUserByEmail(ctx, email)
+// 	}
 
-	err := users.CheckUsername(username)
+// 	err := users.CheckUsername(username)
 
-	if err != nil {
-		return nil, err
-	}
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	return pgdb.findUser(ctx,
-		FindUserByUsernameSql,
-		pgx.NamedArgs{"username": username})
-}
+// 	return pgdb.findUser(ctx,
+// 		FindUserByUsernameSql,
+// 		pgx.NamedArgs{"username": username})
+// }
 
 func (pgdb *PostgresUserDB) FindUserById(ctx context.Context, id uuid.UUID) (*users.User, error) {
 	// the special nil UUID is reserved and cannot be used as user id
@@ -405,7 +398,6 @@ func (pgdb *PostgresUserDB) findUser(ctx context.Context,
 
 		err := row.Scan(&authUser.ID,
 			&authUser.Name,
-			&authUser.Username,
 			&authUser.Email,
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
@@ -758,21 +750,21 @@ func (pgdb *PostgresUserDB) SetEmailIsVerified(ctx context.Context, user *users.
 	return &now, nil
 }
 
-func (pgdb *PostgresUserDB) SetUsername(ctx context.Context, user *users.User, username string, adminMode bool) (string, error) {
-	if !adminMode && user.IsLocked {
-		return "", users.NewAccountError("account is locked and cannot be edited")
-	}
+// func (pgdb *PostgresUserDB) SetUsername(ctx context.Context, user *users.User, username string, adminMode bool) (string, error) {
+// 	if !adminMode && user.IsLocked {
+// 		return "", users.NewAccountError("account is locked and cannot be edited")
+// 	}
 
-	_, err := pgdb.Pool.Exec(ctx, SetUsernameSql, pgx.NamedArgs{"username": username, "id": user.ID})
+// 	_, err := pgdb.Pool.Exec(ctx, SetUsernameSql, pgx.NamedArgs{"username": username, "id": user.ID})
 
-	if err != nil {
-		return "", users.NewAccountError("could not update username")
-	}
+// 	if err != nil {
+// 		return "", users.NewAccountError("could not update username")
+// 	}
 
-	user.Username = username
+// 	user.Username = username
 
-	return username, err
-}
+// 	return username, err
+// }
 
 func (pgdb *PostgresUserDB) SetPassword(ctx context.Context, user *users.User, password string, adminMode bool) (string, error) {
 	if !adminMode && user.IsLocked {
@@ -804,8 +796,8 @@ func (pgdb *PostgresUserDB) SetPassword(ctx context.Context, user *users.User, p
 	return hash, err
 }
 
-func (pgdb *PostgresUserDB) SetUserInfo(ctx context.Context, user *users.User,
-	username string,
+func (pgdb *PostgresUserDB) SetUserInfo(ctx context.Context,
+	user *users.User,
 	name string,
 	adminMode bool) error {
 
@@ -814,13 +806,13 @@ func (pgdb *PostgresUserDB) SetUserInfo(ctx context.Context, user *users.User,
 			return users.NewAccountError("account is locked and cannot be edited")
 		}
 
-		err := users.CheckUsername(username)
+		// err := users.CheckUsername(username)
 
-		if err != nil {
-			return err
-		}
+		// if err != nil {
+		// 	return err
+		// }
 
-		err = users.CheckName(name)
+		err := users.CheckName(name)
 
 		if err != nil {
 			return err
@@ -829,7 +821,7 @@ func (pgdb *PostgresUserDB) SetUserInfo(ctx context.Context, user *users.User,
 
 	_, err := pgdb.Pool.Exec(ctx,
 		SetInfoSql,
-		pgx.NamedArgs{"username": username,
+		pgx.NamedArgs{
 			"name": name,
 			"id":   user.ID})
 
@@ -842,14 +834,14 @@ func (pgdb *PostgresUserDB) SetUserInfo(ctx context.Context, user *users.User,
 
 func (pgdb *PostgresUserDB) SetEmailAddress(ctx context.Context,
 	user *users.User,
-	address *mail.Address,
+	address *web.EmailAddress,
 	adminMode bool) error {
 
 	if !adminMode && user.IsLocked {
 		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
-	_, err := pgdb.Pool.Exec(ctx, SetEmailSql, pgx.NamedArgs{"email": address.Address, "id": user.ID})
+	_, err := pgdb.Pool.Exec(ctx, SetEmailSql, pgx.NamedArgs{"email": address, "id": user.ID})
 
 	if err != nil {
 		return users.NewAccountError("could not update email address")
@@ -953,23 +945,17 @@ func (pgdb *PostgresUserDB) CreateApiKeyForUser(ctx context.Context,
 func (pgdb *PostgresUserDB) CreateUserFromSignup(ctx context.Context,
 	user *users.UserBodyReq,
 	location *web.Location) (*users.User, error) {
-	email, err := mail.ParseAddress(user.Email)
-
-	if err != nil {
-		return nil, err
-	}
 
 	// The default username is email address unless a username is provided
-	userName := email.Address
+	// userName := email.Address
 
-	if user.Username != "" {
-		userName = user.Username
-	}
+	// if user.Username != "" {
+	// 	userName = user.Username
+	// }
 
 	// assume email is not verified
 	return pgdb.CreateUser(ctx,
-		email,
-		userName,
+		user.Email,
 		user.Password,
 		user.Name,
 		user.PictureUrl,
@@ -982,7 +968,7 @@ func (pgdb *PostgresUserDB) CreateUserFromSignup(ctx context.Context,
 // Gets the user info from the database and auto creates user if
 // user does not exist since we Auth0 has authenticated them
 func (pgdb *PostgresUserDB) CreateUserFromOAuth2(ctx context.Context,
-	email *mail.Address,
+	email *web.EmailAddress,
 	name string,
 	pictureUrl string,
 	authProvider string,
@@ -993,10 +979,10 @@ func (pgdb *PostgresUserDB) CreateUserFromOAuth2(ctx context.Context,
 	//	return authUser, nil
 	//}
 
-	log.Debug().Msgf("create user from oauth2 %s %s %s", email.Address, name, pictureUrl)
+	log.Debug().Msgf("create user from oauth2 %s %s %s", email, name, pictureUrl)
 
 	// user does not exist so create. We trust oauth2 so run in admin mode to bypass locked check and set email as verified
-	return pgdb.CreateUser(ctx, email, email.Address, "", name, pictureUrl, true, authProvider, true, location)
+	return pgdb.CreateUser(ctx, email, "", name, pictureUrl, true, authProvider, true, location)
 
 }
 
@@ -1100,8 +1086,7 @@ func (pgdb *PostgresUserDB) AddUserAuthProvider(ctx context.Context,
 // }
 
 func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
-	email *mail.Address,
-	userName string,
+	email *web.EmailAddress,
 	password string,
 	name string,
 	pictureUrl string,
@@ -1127,7 +1112,7 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 		emailVerifiedAt = &now
 	}
 
-	log.Debug().Msgf("%s %s", email.Address, emailVerifiedAt)
+	log.Debug().Msgf("%s %s", email.String(), emailVerifiedAt)
 
 	// we can check if row was inserted or updated using the returned 'inserted' boolean
 	var inserted bool
@@ -1138,13 +1123,12 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 
 	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 
-		log.Debug().Msgf("create user with timezone %s %s", userName, location.Timezone.String())
+		log.Debug().Msgf("create user with timezone %s %s", email.String(), location.Timezone.String())
 
 		err = pgdb.Pool.QueryRow(ctx,
 			InsertOrUpdateUserSql,
 			pgx.NamedArgs{
-				"username":          userName,
-				"email":             email.Address,
+				"email":             email,
 				"password":          hash,
 				"name":              name,
 				"picture_url":       pictureUrl,
@@ -1157,7 +1141,6 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 		).Scan(
 			&authUser.ID,
 			&authUser.Name,
-			&authUser.Username,
 			&authUser.Email,
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
@@ -1172,7 +1155,7 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 			&inserted)
 
 		if err != nil {
-			log.Debug().Msgf("error making person %s %v", email.Address, err)
+			log.Debug().Msgf("error making person %s %v", email, err)
 			return err
 		}
 
@@ -1197,7 +1180,7 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 			err = pgdb.AddUserToGroup(ctx, &authUser, group, true)
 
 			if err != nil {
-				log.Debug().Msgf("error adding user to group %s %v", email.Address, err)
+				log.Debug().Msgf("error adding user to group %s %v", email, err)
 				return err
 			}
 

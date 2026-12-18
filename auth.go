@@ -26,8 +26,8 @@ var (
 	ErrInvalidPermissions          = NewAccountError("invalid permissions")
 
 	ErrEmailNotVerified = NewAccountError("email not verified")
-	ErrInvalidUsername  = NewAccountError("invalid username")
-	ErrCreatingSession  = NewAccountError("error creating session")
+	//ErrInvalidUsername  = NewAccountError("invalid username")
+	ErrCreatingSession = NewAccountError("error creating session")
 )
 
 func (e *AccountError) Error() string {
@@ -54,9 +54,9 @@ func UserNotAllowedToSignInErrorResp(c *gin.Context) {
 	web.ForbiddenResp(c, ErrUserCannotLogin)
 }
 
-func InvalidUsernameReq(c *gin.Context) {
-	web.UnauthorizedResp(c, ErrInvalidUsername)
-}
+// func InvalidUsernameReq(c *gin.Context) {
+// 	web.UnauthorizedResp(c, ErrInvalidUsername)
+// }
 
 func PasswordsDoNotMatchReq(c *gin.Context) {
 	web.UnauthorizedResp(c, ErrPasswordsDoNotMatch)

@@ -3,13 +3,13 @@ package token
 import (
 	"crypto"
 	"crypto/rsa"
-	"net/mail"
 	"strings"
 	"time"
 	"uuid"
 
 	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
 	"github.com/antonybholmes/go-web/middleware"
 
@@ -210,12 +210,12 @@ func (tc *TokenCreator) AccessToken(c *gin.Context,
 // token
 func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 	userId uuid.UUID,
-	email string,
+	email *web.EmailAddress,
 	audience jwt.ClaimStrings,
 	permissions []string) (string, error) {
 
 	claims := AuthUserJwtClaims{
-		Email:            email,
+		Email:            email.String(),
 		Type:             TokenTypeAccess,
 		Permissions:      permissions,
 		RegisteredClaims: makeDefaultClaimsWithTTL(userId, audience, tc.accessTokenTTL)}
@@ -266,7 +266,7 @@ func (tc *TokenCreator) MakeResetPasswordToken(c *gin.Context,
 func (tc *TokenCreator) MakeResetEmailToken(c *gin.Context,
 	user *users.User,
 	audience jwt.ClaimStrings,
-	email *mail.Address) (string, error) {
+	email *web.EmailAddress) (string, error) {
 	claims := AuthUserJwtClaims{
 		Data:             email.Address,
 		Type:             TokenTypeChangeEmail,
@@ -394,5 +394,10 @@ func BasicUserFromJwtUser(claims *AuthUserJwtClaims) (*users.User, error) {
 		return nil, err
 	}
 
-	return users.NewBasicUser(id, claims.Email), nil
+	email, err := web.ParseEmailAddress(claims.Email)
+	if err != nil {
+		return nil, err
+	}
+
+	return users.NewBasicUser(id, email), nil
 }

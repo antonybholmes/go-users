@@ -5,14 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/mail"
 	"os"
-	"strings"
 	"time"
 	"uuid"
 
 	"github.com/antonybholmes/go-sys"
 	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-web"
 
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/go-sql-driver/mysql"
@@ -29,7 +28,6 @@ const (
 		id,
 		public_id,
 		name,
-		username,
 		email,
 		is_locked,
 		password,
@@ -47,7 +45,7 @@ const (
 
 	FindUserByEmailSql = SelectUsersSql + ` WHERE users.email = ?`
 
-	FindUserByUsernameSql = SelectUsersSql + ` WHERE users.username = ?`
+	//FindUserByUsernameSql = SelectUsersSql + ` WHERE users.username = ?`
 
 	FindUserByApiKeySql = `SELECT 
 		id, user_id, api_key
@@ -252,7 +250,6 @@ func (mydb *MySQLUserDB) Users(records int, offset int) ([]*users.User, error) {
 
 		err := rows.Scan(&authUser.ID,
 			&authUser.Name,
-			&authUser.Username,
 			&authUser.Email,
 			&authUser.IsLocked,
 			&authUser.HashedPassword,
@@ -303,30 +300,30 @@ func (mydb *MySQLUserDB) DeleteUser(publicId string) error {
 	return nil
 }
 
-func (mydb *MySQLUserDB) FindUserByEmail(email *mail.Address) (*users.User, error) {
-	return mydb.findUser(mydb.db.QueryRow(FindUserByEmailSql, email.Address))
+func (mydb *MySQLUserDB) FindUserByEmail(email *web.EmailAddress) (*users.User, error) {
+	return mydb.findUser(mydb.db.QueryRow(FindUserByEmailSql, email))
 }
 
-func (mydb *MySQLUserDB) FindUserByUsername(username string) (*users.User, error) {
+// func (mydb *MySQLUserDB) FindUserByUsername(username string) (*users.User, error) {
 
-	if strings.Contains(username, "@") {
-		email, err := mail.ParseAddress(username)
+// 	if strings.Contains(username, "@") {
+// 		email, err := mail.ParseAddress(username)
 
-		if err != nil {
-			return nil, err
-		}
+// 		if err != nil {
+// 			return nil, err
+// 		}
 
-		return mydb.FindUserByEmail(email)
-	}
+// 		return mydb.FindUserByEmail(email)
+// 	}
 
-	err := users.CheckUsername(username)
+// 	// err := users.CheckUsername(username)
 
-	if err != nil {
-		return nil, err
-	}
+// 	// if err != nil {
+// 	// 	return nil, err
+// 	// }
 
-	return mydb.findUser(mydb.db.QueryRow(FindUserByUsernameSql, username))
-}
+// 	return mydb.findUser(mydb.db.QueryRow(FindUserByUsernameSql, username))
+// }
 
 func (mydb *MySQLUserDB) FindUserById(id uuid.UUID) (*users.User, error) {
 	return mydb.findUser(mydb.db.QueryRow(FindUserByIdSql, id))
@@ -343,7 +340,6 @@ func (mydb *MySQLUserDB) findUser(row *sql.Row) (*users.User, error) {
 
 	err := row.Scan(&authUser.ID,
 		&authUser.Name,
-		&authUser.Username,
 		&authUser.Email,
 		&authUser.IsLocked,
 		&authUser.HashedPassword,
@@ -700,13 +696,13 @@ func (mydb *MySQLUserDB) SetUserInfo(user *users.User,
 			return users.NewAccountError("account is locked and cannot be edited")
 		}
 
-		err := users.CheckUsername(username)
+		// err := users.CheckUsername(username)
 
-		if err != nil {
-			return err
-		}
+		// if err != nil {
+		// 	return err
+		// }
 
-		err = users.CheckName(firstName)
+		err := users.CheckName(firstName)
 
 		if err != nil {
 			return err
@@ -722,16 +718,16 @@ func (mydb *MySQLUserDB) SetUserInfo(user *users.User,
 	return nil
 }
 
-func (mydb *MySQLUserDB) SetEmailAddress(user *users.User, address *mail.Address, adminMode bool) error {
+func (mydb *MySQLUserDB) SetEmailAddress(user *users.User, address *web.EmailAddress, adminMode bool) error {
 
 	if !adminMode && user.IsLocked {
-		return fmt.Errorf("account is locked and cannot be edited")
+		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
 	_, err := mydb.db.Exec(SetEmailSql, address.Address, user.ID)
 
 	if err != nil {
-		return fmt.Errorf("could not update email address")
+		return users.NewAccountError("could not update email address")
 	}
 
 	return err
@@ -797,35 +793,30 @@ func (mydb *MySQLUserDB) CreateApiKeyForUser(user *users.User, adminMode bool) e
 }
 
 func (mydb *MySQLUserDB) CreateUserFromSignup(user *users.UserBodyReq) (*users.User, error) {
-	email, err := mail.ParseAddress(user.Email)
 
-	log.Debug().Msgf("aha %v", email)
+	log.Debug().Msgf("aha %v", user.Email)
 
-	if err != nil {
-		return nil, err
-	}
+	// // The default username is email address unless a username is provided
+	// userName := email.Address
 
-	// The default username is email address unless a username is provided
-	userName := email.Address
-
-	if user.Username != "" {
-		userName = user.Username
-	}
+	// if user.Username != "" {
+	// 	userName = user.Username
+	// }
 
 	// assume email is not verified
-	return mydb.CreateOrUpdateUser(email, userName, user.Password, user.Name, false, "edb")
+	return mydb.CreateOrUpdateUser(user.Email, user.Password, user.Name, false, "edb")
 }
 
 // Gets the user info from the database and auto creates user if
 // user does not exist since we Auth0 has authenticated them
-func (mydb *MySQLUserDB) CreateUserFromOAuth2(email *mail.Address, name string, pictureUrl string, authProvider string) (*users.User, error) {
+func (mydb *MySQLUserDB) CreateUserFromOAuth2(email *web.EmailAddress, name string, pictureUrl string, authProvider string) (*users.User, error) {
 
 	// user does not exist so create
-	return mydb.CreateOrUpdateUser(email, email.Address, "", name, true, authProvider)
+	return mydb.CreateOrUpdateUser(email, "", name, true, authProvider)
 
 }
 
-func (mydb *MySQLUserDB) CreateOrUpdateUser(email *mail.Address, userName string,
+func (mydb *MySQLUserDB) CreateOrUpdateUser(email *web.EmailAddress,
 	password string,
 	name string,
 	emailIsVerified bool,
@@ -883,13 +874,12 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *mail.Address, userName string
 		emailVerifiedAt = time.Now().Format(time.RFC3339)
 	}
 
-	log.Debug().Msgf("%s %s %s", publicId, email.Address, emailVerifiedAt)
+	log.Debug().Msgf("%s %s %s", publicId, email, emailVerifiedAt)
 
 	_, err = mydb.db.Exec(
 		InsertUserSql,
 		publicId,
-		userName,
-		email.Address,
+		email,
 		hash,
 		name,
 		emailVerifiedAt,

@@ -3,7 +3,6 @@ package users
 import (
 	"context"
 	"fmt"
-	"net/mail"
 	"regexp"
 	"strings"
 	"time"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/antonybholmes/go-sys"
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -41,8 +39,8 @@ type (
 
 		EmailVerifiedAt *time.Time `json:"-"`
 
-		Email    string `json:"email,omitempty"`
-		Username string `json:"username,omitempty"`
+		Email *web.EmailAddress `json:"email,omitempty"`
+		//Username string `json:"username,omitempty"`
 
 		PictureUrl string `json:"pictureUrl,omitempty"`
 
@@ -63,9 +61,9 @@ type (
 
 		// find a user by their email address, returns
 		// an error if not found
-		FindUserByEmail(ctx context.Context, email *mail.Address) (*User, error)
+		FindUserByEmail(ctx context.Context, email *web.EmailAddress) (*User, error)
 
-		FindUserByUsername(ctx context.Context, username string) (*User, error)
+		//FindUserByUsername(ctx context.Context, username string) (*User, error)
 
 		// Find user by their uuid (public ID)
 		FindUserById(ctx context.Context, id uuid.UUID) (*User, error)
@@ -85,10 +83,10 @@ type (
 
 		// change a user's username. AdminMode allows changing other users' usernames
 		// and bypasses certain checks and is for use by administrators only.
-		SetUsername(ctx context.Context,
-			user *User,
-			username string,
-			adminMode bool) (string, error)
+		// SetUsername(ctx context.Context,
+		// 	user *User,
+		// 	username string,
+		// 	adminMode bool) (string, error)
 
 		// change a user's password
 		SetPassword(ctx context.Context,
@@ -97,15 +95,15 @@ type (
 			adminMode bool) (string, error)
 
 		// update user info
-		SetUserInfo(ctx context.Context, user *User,
-			username string,
+		SetUserInfo(ctx context.Context,
+			user *User,
 			name string,
 			adminMode bool) error
 
 		// change a user's email address
 		SetEmailAddress(ctx context.Context,
 			user *User,
-			address *mail.Address,
+			address *web.EmailAddress,
 			adminMode bool) error
 
 		SetPictureUrl(ctx context.Context,
@@ -132,7 +130,7 @@ type (
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
 		CreateUserFromOAuth2(ctx context.Context,
-			email *mail.Address,
+			email *web.EmailAddress,
 			name string,
 			pictureUrl string,
 			authProvider string,
@@ -151,8 +149,8 @@ type (
 		// 	adminMode bool) (*User, error)
 
 		CreateUser(ctx context.Context,
-			email *mail.Address,
-			userName string,
+			email *web.EmailAddress,
+			//userName string,
 			password string,
 			name string,
 			pictureUrl string,
@@ -180,8 +178,8 @@ const (
 
 var (
 	//PasswordRegex = regexp.MustCompile(`^[A-Za-z\d@\$!%\*#\$&\.\~\^\-]*$`)
-	EmailRegex    = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`) //^\w+([\.\_\-]\w+)*@\w+([\.\_\-]\w+)*\.[a-zA-Z]{2,}$`)
-	UsernameRegex = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+	EmailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`) //^\w+([\.\_\-]\w+)*@\w+([\.\_\-]\w+)*\.[a-zA-Z]{2,}$`)
+	//UsernameRegex = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 	// name can be empty or contain letters, numbers, spaces, dashes, and underscores
 	NameRegex = regexp.MustCompile(`^[A-Za-z]+(?:[\s'-][A-Za-z]+)*$`) //^[\w\- ]*$`)
 
@@ -209,7 +207,7 @@ var (
 // 	return &mail.Address{Name: user.Name, Address: user.Email}
 // }
 
-func NewBasicUser(id uuid.UUID, email string) *User {
+func NewBasicUser(id uuid.UUID, email *web.EmailAddress) *User {
 	return &User{
 		ID:    id,
 		Email: email,
@@ -322,20 +320,20 @@ func CheckPassword(password string) error {
 }
 
 // Make sure password meets requirements
-func CheckUsername(username string) error {
-	if len(username) < MinNameLength {
-		return NewAccountError(fmt.Sprintf("username %s must be at least %d characters", username, MinNameLength))
-	}
+// func CheckUsername(username string) error {
+// 	if len(username) < MinNameLength {
+// 		return NewAccountError(fmt.Sprintf("username %s must be at least %d characters", username, MinNameLength))
+// 	}
 
-	log.Debug().Msgf("checking username: %s %v", username, EmailRegex.MatchString(username))
+// 	log.Debug().Msgf("checking username: %s %v", username, EmailRegex.MatchString(username))
 
-	// if either a valid username or email, it's ok
-	if UsernameRegex.MatchString(username) || EmailRegex.MatchString(username) {
-		return nil
-	}
+// 	// if either a valid username or email, it's ok
+// 	if UsernameRegex.MatchString(username) || EmailRegex.MatchString(username) {
+// 		return nil
+// 	}
 
-	return NewAccountError(username + " is an invalid username")
-}
+// 	return NewAccountError(username + " is an invalid username")
+// }
 
 // Make sure name meets requirements which is either a personal name or email address
 // There is no requirement for a name to be provided and no minimum length

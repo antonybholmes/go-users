@@ -2,11 +2,9 @@ package middleware
 
 import (
 	"errors"
-	"net/mail"
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
@@ -28,7 +26,7 @@ type (
 		//UserDB      users.UserDB
 		Err         error
 		c           *gin.Context
-		Address     *mail.Address
+		Email       *web.EmailAddress
 		UserBodyReq *users.UserBodyReq
 		AuthUser    *users.User
 		Claims      *token.AuthUserJwtClaims
@@ -102,40 +100,34 @@ func (v *Validator) ParseSignInRequestBody() *Validator {
 	return v
 }
 
-func (v *Validator) CheckUsernameIsWellFormed() *Validator {
+// func (v *Validator) CheckUsernameIsWellFormed() *Validator {
+// 	v.ParseSignInRequestBody()
+
+// 	if v.Err != nil {
+// 		return v
+// 	}
+
+// 	//log.Debug().Msgf("check username well formed %s", validator.SignInBodyReq.Username)
+
+// 	err := users.CheckUsername(v.UserBodyReq.Username)
+
+// 	if err != nil {
+// 		log.Debug().Msgf("check user name err %s", err)
+// 		v.Err = err
+// 	}
+
+// 	return v
+// }
+
+func (v *Validator) CheckEmail() *Validator {
+
 	v.ParseSignInRequestBody()
 
 	if v.Err != nil {
 		return v
 	}
 
-	//log.Debug().Msgf("check username well formed %s", validator.SignInBodyReq.Username)
-
-	err := users.CheckUsername(v.UserBodyReq.Username)
-
-	if err != nil {
-		log.Debug().Msgf("check user name err %s", err)
-		v.Err = err
-	}
-
-	return v
-}
-
-func (v *Validator) CheckEmailIsWellFormed() *Validator {
-
-	v.ParseSignInRequestBody()
-
-	if v.Err != nil {
-		return v
-	}
-
-	address, err := mail.ParseAddress(v.UserBodyReq.Email)
-
-	if err != nil {
-		v.Err = err
-	} else {
-		v.Address = address
-	}
+	v.Email = v.UserBodyReq.Email
 
 	return v
 }
@@ -192,13 +184,13 @@ func (v *Validator) LoadAuthUserFromBodyID(userDB users.UserDB) *Validator {
 }
 
 func (v *Validator) LoadAuthUserFromEmail(userDB users.UserDB) *Validator {
-	v.CheckEmailIsWellFormed()
+	v.CheckEmail()
 
 	if v.Err != nil {
 		return v
 	}
 
-	authUser, err := userDB.FindUserByEmail(v.c.Request.Context(), v.Address)
+	authUser, err := userDB.FindUserByEmail(v.c.Request.Context(), v.Email)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -210,23 +202,23 @@ func (v *Validator) LoadAuthUserFromEmail(userDB users.UserDB) *Validator {
 
 }
 
-func (v *Validator) LoadAuthUserFromUsername(userDB users.UserDB) *Validator {
-	v.ParseSignInRequestBody()
+// func (v *Validator) LoadAuthUserFromUsername(userDB users.UserDB) *Validator {
+// 	v.ParseSignInRequestBody()
 
-	if v.Err != nil {
-		return v
-	}
+// 	if v.Err != nil {
+// 		return v
+// 	}
 
-	authUser, err := userDB.FindUserByUsername(v.c.Request.Context(), v.UserBodyReq.Username)
+// 	authUser, err := userDB.FindUserByUsername(v.c.Request.Context(), v.UserBodyReq.Username)
 
-	if err != nil {
-		v.Err = users.ErrUserDoesNotExist
-	} else {
-		v.AuthUser = authUser
-	}
+// 	if err != nil {
+// 		v.Err = users.ErrUserDoesNotExist
+// 	} else {
+// 		v.AuthUser = authUser
+// 	}
 
-	return v
-}
+// 	return v
+// }
 
 // Loads the authenticated user from the session. This is
 // a lesser used feature as most routes use LoadAuthUserFromToken instead
@@ -244,7 +236,7 @@ func (v *Validator) LoadAuthUserFromSession() *Validator {
 
 	if err != nil {
 		v.Err = errors.New("user not in session")
-		v.CheckIsValidRefreshToken().CheckUsernameIsWellFormed()
+		//v.CheckIsValidRefreshToken()
 	}
 
 	v.AuthUser = sessionData.AuthUser
