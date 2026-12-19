@@ -19,13 +19,13 @@ type (
 	JwtInfo struct {
 		Type    string    `json:"type"`
 		Expires string    `json:"expires"`
-		UserId  uuid.UUID `json:"userId"`
+		UserID  uuid.UUID `json:"userId"`
 	}
 
 	AuthProvider sysdb.UUIDEntity
 
 	UserAuthProvider struct {
-		UserId       *User         `json:"user"`
+		User         *User         `json:"user"`
 		AuthProvider *AuthProvider `json:"authProvider"`
 		sysdb.UUIDEntity
 	}
@@ -49,7 +49,7 @@ const (
 	MaxPasswordLength = 256
 	MinNameLength     = 3
 
-	EpochDate = "1970-01-01"
+	//EpochDate = "1970-01-01"
 
 	// allowed special characters in passwords
 	allowedSpecial = "@$!%*#&.^~-"

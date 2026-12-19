@@ -872,10 +872,11 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *webforms.EmailAddress,
 
 	// default to unverified i.e. if time is epoch (1970) assume
 	// unverified
-	emailVerifiedAt := users.EpochDate
+	var emailVerifiedAt *time.Time = nil
 
 	if emailIsVerified {
-		emailVerifiedAt = time.Now().Format(time.RFC3339)
+		now := time.Now().UTC()
+		emailVerifiedAt = &now
 	}
 
 	log.Debug().Msgf("%s %s %s", publicId, email, emailVerifiedAt)
