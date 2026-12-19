@@ -658,7 +658,7 @@ func (pgdb *PostgresUserDB) LastLogin(ctx context.Context, userID uuid.UUID) (*c
 
 	err := pgdb.Pool.QueryRow(ctx, LastLoginSql, pgx.NamedArgs{"id": userID}).Scan(
 		&client.ID,
-		&client.IP,
+		&client.ClientIP,
 		&client.UserAgent,
 		&client.Region,
 		&client.City,
@@ -1260,7 +1260,7 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 			InsertLoginSql,
 			pgx.NamedArgs{
 				"user_id":    authUser.ID,
-				"client_ip":  client.IP,
+				"client_ip":  client.ClientIP,
 				"user_agent": client.UserAgent,
 				"region":     client.Region,
 				"city":       client.City,
