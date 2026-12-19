@@ -12,7 +12,6 @@ require (
 	github.com/antonybholmes/go-web v0.0.0-20261216202649-ecd507ece75f
 	github.com/gin-contrib/sessions v1.1.5
 	github.com/gin-gonic/gin v1.12.0
-	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oschwald/geoip2-golang/v2 v2.5.0
@@ -21,7 +20,6 @@ require (
 )
 
 require (
-	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/MicahParks/jwkset v0.13.0 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.49.0 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.27 // indirect

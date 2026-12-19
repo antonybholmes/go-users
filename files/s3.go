@@ -1,4 +1,4 @@
-package aws
+package files
 
 import (
 	"context"
@@ -6,8 +6,7 @@ import (
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users/aws"
-	userdb "github.com/antonybholmes/go-users/db"
-	"github.com/antonybholmes/go-users/files"
+
 	awsweb "github.com/antonybholmes/go-web/aws"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,7 +14,7 @@ import (
 
 type (
 	UserS3DBStore struct {
-		UserFileDB *userdb.UserFileDBStore
+		UserFileDB *UserFileDBStore
 		Bucket     *awsweb.S3Bucket
 		dbBucket   *aws.UserS3Bucket
 	}
@@ -60,7 +59,7 @@ const (
 )
 
 // Handles creating db entries from s3 objects
-func NewUserS3DBStore(userFileDB *userdb.UserFileDBStore, bucket *awsweb.S3Bucket) *UserS3DBStore {
+func NewUserS3DBStore(userFileDB *UserFileDBStore, bucket *awsweb.S3Bucket) *UserS3DBStore {
 	return &UserS3DBStore{
 		UserFileDB: userFileDB,
 		Bucket:     bucket,
@@ -127,7 +126,7 @@ func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*aws.Use
 // }
 
 func (s *UserS3DBStore) InsertObject(ctx context.Context,
-	file *files.UserFile) error {
+	file *UserFile) error {
 	txRun := sysdb.NewTxRun(s.UserFileDB.Pool)
 
 	return txRun.Run(ctx,
@@ -160,10 +159,10 @@ func InsertBucketTx(ctx context.Context, tx pgx.Tx, bucket *awsweb.S3Bucket) (*a
 // Insert a record for an s3 object within an existing transaction.
 func (s *UserS3DBStore) InsertS3ObjectTx(ctx context.Context,
 	tx pgx.Tx,
-	file *files.UserFile) error {
+	file *UserFile) error {
 
 	// First create a file entry
-	err := userdb.InsertFileTx(ctx, tx, file)
+	err := InsertFileTx(ctx, tx, file)
 
 	if err != nil {
 		return fmt.Errorf("insert file: %w", err)

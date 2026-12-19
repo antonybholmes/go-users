@@ -185,7 +185,7 @@ func (v *Validator) LoadAuthUserFromBodyID(userDB users.UserDB) *Validator {
 	return v
 }
 
-func (v *Validator) LoadAuthUserFromEmail(userDB users.UserDB) *Validator {
+func (v *Validator) LoadAuthUserFromEmail(userDB *users.UserDB) *Validator {
 	v.CheckEmail()
 
 	if v.Err != nil {
@@ -299,7 +299,7 @@ func (v *Validator) LoadTokenClaims() *Validator {
 // If claims are supplied, this step is skipped. This is so this function can
 // be nested in other call backs that may have already extracted the claims
 // without having to repeat this part.
-func (v *Validator) LoadAuthUserFromToken(userDB users.UserDB) *Validator {
+func (v *Validator) LoadAuthUserFromToken(userDB *users.UserDB) *Validator {
 	v.LoadTokenClaims()
 
 	if v.Err != nil {
@@ -447,7 +447,7 @@ func (v *Validator) CheckUUIDParam() *Validator {
 }
 
 // Load user from /:id/ URI parameter.
-func (v *Validator) LoadAuthUserFromID(userDB users.UserDB) *Validator {
+func (v *Validator) LoadAuthUserFromID(userDB *users.UserDB) *Validator {
 
 	v.CheckUUIDParam()
 

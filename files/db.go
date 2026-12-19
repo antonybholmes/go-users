@@ -1,4 +1,4 @@
-package db
+package files
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	sysfiles "github.com/antonybholmes/go-sys/files"
 	"github.com/antonybholmes/go-sys/log"
-	"github.com/antonybholmes/go-users/files"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -46,12 +46,12 @@ const (
 		WHERE f.id = @id::uuid`
 )
 
-func NewFile(filename string, size int64, content io.ReadSeeker) *files.UserFile {
+func NewFile(filename string, size int64, content io.ReadSeeker) *UserFile {
 	id := uuid.NewV7()
 
 	contentType := sysfiles.DetectContentType(filename)
 
-	file := files.UserFile{
+	file := UserFile{
 		ID: id,
 		// Role field removed as S3File does not have it.
 		Name:        filename,
@@ -88,8 +88,8 @@ func NewUserFileDBStore(pool *pgxpool.Pool) *UserFileDBStore {
 // 	return contentType, nil
 // }
 
-func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*files.UserFile, error) {
-	var file files.UserFile
+func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*UserFile, error) {
+	var file UserFile
 
 	row := s.Pool.QueryRow(ctx, GetFileByIdSql, pgx.NamedArgs{
 		"id": id,
@@ -109,7 +109,7 @@ func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*files.Use
 }
 
 func (s *UserFileDBStore) InsertFile(ctx context.Context,
-	file *files.UserFile,
+	file *UserFile,
 ) error {
 	txRun := sysdb.NewTxRun(s.Pool)
 
@@ -122,7 +122,7 @@ func (s *UserFileDBStore) InsertFile(ctx context.Context,
 // Insert a file record within an existing transaction.
 func InsertFileTx(ctx context.Context,
 	tx pgx.Tx,
-	file *files.UserFile) error {
+	file *UserFile) error {
 
 	log.Debug().Any("fileId", file).Msg("Inserting file")
 
