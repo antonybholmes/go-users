@@ -38,6 +38,25 @@ var (
 	}
 )
 
+// basic check that session exists and seems to be populated with the user
+func SessionIsValidMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		session := sessions.Default(c)
+
+		sessData, err := ReadSessionInfo(c, session)
+
+		if err != nil {
+			web.UnauthorizedResp(c, users.ErrInvalidSession)
+			return
+		}
+
+		// Set user to the session data in the context
+		c.Set("user", sessData.AuthUser)
+
+		c.Next()
+	}
+}
+
 func ReadSessionInfo(c *gin.Context, session sessions.Session) (*SessionInfo, error) {
 	//sess := sessions.Default(c) //.Get(consts.SESSION_NAME, c)
 

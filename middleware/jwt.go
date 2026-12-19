@@ -12,6 +12,25 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type (
+	UserJWTParser struct {
+		claimsParser webmiddleware.JwtClaimsParser
+	}
+)
+
+func GetUser(c *gin.Context) (*users.User, error) {
+
+	v, exists := c.Get("user")
+
+	if !exists {
+		return nil, errors.New("no user in context")
+	}
+
+	user := v.(*users.User)
+
+	return user, nil
+}
+
 // Uses the a generic claims parser to parse the JWT
 // stored in the bearer header specifically for AuthUserJwtClaims
 func NewUserJWTParser(claimsParser webmiddleware.JwtClaimsParser) *UserJWTParser {
