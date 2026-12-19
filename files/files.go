@@ -12,7 +12,7 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
-	"github.com/antonybholmes/go-users/aws"
+
 	webforms "github.com/antonybholmes/go-web/forms"
 
 	awsweb "github.com/antonybholmes/go-web/aws"
@@ -33,11 +33,11 @@ type (
 	UserFile struct {
 		Content     io.ReadSeeker `json:"-"`
 		err         error
-		User        *users.User       `json:"user,omitempty"`
-		S3Object    *aws.UserS3Object `json:"s3Object,omitempty"`
-		Name        string            `json:"filename"`
-		ContentType string            `json:"contentType"`
-		Origin      FileOrigin        `json:"origin,omitempty"`
+		User        *users.User   `json:"user,omitempty"`
+		S3Object    *UserS3Object `json:"s3Object,omitempty"`
+		Name        string        `json:"filename"`
+		ContentType string        `json:"contentType"`
+		Origin      FileOrigin    `json:"origin,omitempty"`
 		sysdb.UUIDEntity
 		Size int64 `json:"bytes"`
 	}
@@ -203,7 +203,7 @@ func (u *UserFile) SetOrigin(origin FileOrigin) *UserFile {
 	return u
 }
 
-func (u *UserFile) SetS3Object(s3Object *aws.UserS3Object) *UserFile {
+func (u *UserFile) SetS3Object(s3Object *UserS3Object) *UserFile {
 	u.S3Object = s3Object
 	u.UpdatedAt = time.Now().UTC()
 	return u
@@ -225,7 +225,7 @@ func NewUserFileS3ObjectStore(s3Store *awsweb.S3Store, s3ObjectPrefix string) *U
 // NewS3ObjectFromLocal creates a new S3 file object from a local file path.
 // It opens the file, retrieves its size, and prepares it for upload.
 func (s *UserFileS3ObjectStore) NewS3ObjectFromLocal(user *users.User, key, filepath string) (*UserFile, error) {
-	s3Object, err := aws.NewS3Object(key)
+	s3Object, err := NewS3Object(key)
 	if err != nil {
 		return nil, fmt.Errorf("create S3 object: %w", err)
 	}

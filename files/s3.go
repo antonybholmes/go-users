@@ -3,9 +3,10 @@ package files
 import (
 	"context"
 	"fmt"
+	"time"
+	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-users/aws"
 
 	awsweb "github.com/antonybholmes/go-web/aws"
 	"github.com/jackc/pgx/v5"
@@ -13,10 +14,22 @@ import (
 )
 
 type (
+	UserS3Bucket struct {
+		awsweb.S3Bucket
+		Name string `db:"name" json:"name"`
+		sysdb.UUIDEntity
+	}
+
+	UserS3Object struct {
+		Bucket *UserS3Bucket `json:"bucket,omitempty"`
+		Key    string        `json:"key,omitempty"`
+		sysdb.UUIDEntity
+	}
+
 	UserS3DBStore struct {
 		UserFileDB *UserFileDBStore
 		Bucket     *awsweb.S3Bucket
-		dbBucket   *aws.UserS3Bucket
+		dbBucket   *UserS3Bucket
 	}
 )
 
@@ -57,6 +70,21 @@ const (
 		ON CONFLICT (id) DO NOTHING`
 )
 
+func NewS3Object(key string) (*UserS3Object, error) {
+
+	id := uuid.NewV7()
+
+	object := UserS3Object{
+		ID:  id,
+		Key: key,
+
+		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
+	}
+
+	return &object, nil
+}
+
 // Handles creating db entries from s3 objects
 func NewUserS3DBStore(userFileDB *UserFileDBStore, bucket *awsweb.S3Bucket) *UserS3DBStore {
 	return &UserS3DBStore{
@@ -69,7 +97,7 @@ func (s *UserS3DBStore) Pool() *pgxpool.Pool {
 	return s.UserFileDB.Pool
 }
 
-func (s *UserS3DBStore) InsertBucket(ctx context.Context) (*aws.UserS3Bucket, error) {
+func (s *UserS3DBStore) InsertBucket(ctx context.Context) (*UserS3Bucket, error) {
 	if s.dbBucket != nil {
 		return s.dbBucket, nil
 	}
@@ -93,7 +121,7 @@ func (s *UserS3DBStore) InsertBucket(ctx context.Context) (*aws.UserS3Bucket, er
 	return s.dbBucket, nil
 }
 
-func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*aws.UserS3Bucket, error) {
+func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*UserS3Bucket, error) {
 	if s.dbBucket != nil {
 		return s.dbBucket, nil
 	}
@@ -126,7 +154,7 @@ func (s *UserS3DBStore) InsertObject(ctx context.Context,
 // Transactional version of InsertBucket that uses an existing transaction.
 func InsertBucketTx(ctx context.Context,
 	tx pgx.Tx,
-	bucket *awsweb.S3Bucket) (*aws.UserS3Bucket, error) {
+	bucket *awsweb.S3Bucket) (*UserS3Bucket, error) {
 
 	args := pgx.NamedArgs{
 		"name":         bucket.Name,
@@ -135,7 +163,7 @@ func InsertBucketTx(ctx context.Context,
 	}
 
 	row := tx.QueryRow(ctx, InsertBucketSql, args)
-	ret := aws.UserS3Bucket{}
+	ret := UserS3Bucket{}
 	err := row.Scan(&ret.ID, &ret.Name, &ret.DisplayName, &ret.Region, &ret.CreatedAt, &ret.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("insert bucket: %w", err)
