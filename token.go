@@ -1,4 +1,4 @@
-package token
+package users
 
 import (
 	"crypto"
@@ -8,7 +8,7 @@ import (
 	"uuid"
 
 	"github.com/antonybholmes/go-sys/env"
-	"github.com/antonybholmes/go-users"
+
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
 	webforms "github.com/antonybholmes/go-web/forms"
@@ -28,7 +28,7 @@ type (
 		Audience     jwt.ClaimStrings `json:"audience"      form:"audience"`
 	}
 
-	AuthUserJwtClaims struct {
+	AuthUserJWTClaims struct {
 		jwt.RegisteredClaims
 		Email              *webforms.EmailAddress `json:"email,omitempty"`
 		Data               string                 `json:"dat,omitempty"`
@@ -183,7 +183,7 @@ func (tc *TokenCreator) SetOTPTokenTTL(ttl time.Duration) *TokenCreator {
 	return tc
 }
 
-func (tc *TokenCreator) RefreshToken(c *gin.Context, user *users.User, audience jwt.ClaimStrings) (string, error) {
+func (tc *TokenCreator) RefreshToken(c *gin.Context, user *User, audience jwt.ClaimStrings) (string, error) {
 	return tc.BasicToken(c,
 		user.ID,
 		audience,
@@ -197,11 +197,11 @@ func (tc *TokenCreator) RefreshToken(c *gin.Context, user *users.User, audience 
 // }
 
 func (tc *TokenCreator) AccessToken(c *gin.Context,
-	user *users.User,
+	user *User,
 	audience jwt.ClaimStrings) (string, error) {
 
-	roles := users.GetRolesFromUser(user)
-	permissions := users.RolesToPermissions(roles)
+	roles := GetRolesFromUser(user)
+	permissions := RolesToPermissions(roles)
 
 	return tc.AccessTokenUsingPermissions(c, user.ID, user.Email, audience, permissions)
 }
@@ -214,7 +214,7 @@ func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 	audience jwt.ClaimStrings,
 	permissions []string) (string, error) {
 
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Email:            email,
 		Type:             TokenTypeAccess,
 		Permissions:      permissions,
@@ -224,12 +224,12 @@ func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 }
 
 func (tc *TokenCreator) UpdateToken(c *gin.Context,
-	authUser *users.User,
+	authUser *User,
 	audience jwt.ClaimStrings) (string, error) {
-	roles := users.GetRolesFromUser(authUser)
-	permissions := users.RolesToPermissions(roles)
+	roles := GetRolesFromUser(authUser)
+	permissions := RolesToPermissions(roles)
 
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Type:             TokenTypeUpdate,
 		Permissions:      permissions,
 		RegisteredClaims: makeDefaultClaimsWithTTL(authUser.ID, audience, auth.Ttl1Min)}
@@ -238,10 +238,10 @@ func (tc *TokenCreator) UpdateToken(c *gin.Context,
 }
 
 func (tc *TokenCreator) MakeVerifyEmailToken(c *gin.Context,
-	authUser *users.User,
+	authUser *User,
 	audience jwt.ClaimStrings,
 	visitUrl string) (string, error) {
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Data:             authUser.Name,
 		Type:             TokenTypeVerifyEmail,
 		Url:              visitUrl,
@@ -252,25 +252,25 @@ func (tc *TokenCreator) MakeVerifyEmailToken(c *gin.Context,
 }
 
 func (tc *TokenCreator) MakeResetPasswordToken(c *gin.Context,
-	user *users.User,
+	user *User,
 	audience jwt.ClaimStrings) (string, error) {
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Data:             user.Name,
 		Type:             TokenTypeResetPassword,
-		OneTimePasscode:  users.CreateOTP(user),
+		OneTimePasscode:  CreateOTP(user),
 		RegisteredClaims: makeDefaultClaimsWithTTL(user.ID, audience, tc.otpTokenTTL)}
 
 	return tc.tokenSigner.Sign(claims)
 }
 
 func (tc *TokenCreator) MakeResetEmailToken(c *gin.Context,
-	user *users.User,
+	user *User,
 	audience jwt.ClaimStrings,
 	email *webforms.EmailAddress) (string, error) {
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Data:             email.Address,
 		Type:             TokenTypeChangeEmail,
-		OneTimePasscode:  users.CreateOTP(user),
+		OneTimePasscode:  CreateOTP(user),
 		RegisteredClaims: makeDefaultClaimsWithTTL(user.ID, audience, tc.otpTokenTTL)}
 
 	return tc.tokenSigner.Sign(claims)
@@ -280,7 +280,7 @@ func (tc *TokenCreator) MakePasswordlessToken(c *gin.Context,
 	userId uuid.UUID,
 	audience jwt.ClaimStrings,
 	redirectUrl string) (string, error) {
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Type: TokenTypePasswordless,
 		// This is so the frontend can redirect itself to another page to make
 		// the workflow smoother. For example, if on mutations page and it
@@ -298,12 +298,12 @@ func (tc *TokenCreator) MakePasswordlessToken(c *gin.Context,
 }
 
 func (tc *TokenCreator) OTPToken(c *gin.Context,
-	user *users.User,
+	user *User,
 	audience jwt.ClaimStrings,
 	tokenType string) (string, error) {
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Type:             tokenType,
-		OneTimePasscode:  users.CreateOTP(user),
+		OneTimePasscode:  CreateOTP(user),
 		RegisteredClaims: makeDefaultClaimsWithTTL(user.ID, audience, tc.shortTTL),
 	}
 
@@ -323,7 +323,7 @@ func (tc *TokenCreator) BasicToken(c *gin.Context,
 	audience jwt.ClaimStrings,
 	tokenType string,
 	ttl time.Duration) (string, error) {
-	claims := AuthUserJwtClaims{
+	claims := AuthUserJWTClaims{
 		Type:             tokenType,
 		RegisteredClaims: makeDefaultClaimsWithTTL(userId, audience, ttl),
 	}
@@ -387,12 +387,12 @@ func (tc *ES384TokenSigner) Sign(claims jwt.Claims) (string, error) {
 
 // Convert user claims to a basic AuthUser instance.
 // This is for instances where we don't need a db lookup
-func BasicUserFromJwtUser(claims *AuthUserJwtClaims) (*users.User, error) {
+func BasicUserFromJWTUser(claims *AuthUserJWTClaims) (*User, error) {
 	id, err := uuid.Parse(claims.Subject)
 
 	if err != nil {
 		return nil, err
 	}
 
-	return users.NewBasicUser(id, claims.Email), nil
+	return NewBasicUser(id, claims.Email), nil
 }

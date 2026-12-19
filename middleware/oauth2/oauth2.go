@@ -4,7 +4,7 @@ import (
 	"crypto/rsa"
 
 	"github.com/antonybholmes/go-sys/log"
-	"github.com/antonybholmes/go-users/token"
+	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
 	"github.com/gin-gonic/gin"
@@ -16,20 +16,20 @@ var (
 	ErrInvalidSupabaseToken = middleware.NewTokenError("invalid supabase token")
 )
 
-func JwtAuth0Middleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
+func JWTAuth0Middleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 
 	claimsParser := middleware.NewJwtClaimsRSAParser(rsaPublicKey)
 
 	return func(c *gin.Context) {
 
-		tokenString, err := token.ParseToken(c)
+		tokenString, err := users.ParseToken(c)
 
 		if err != nil {
 			web.UnauthorizedResp(c, ErrInvalidAuth0Token)
 			return
 		}
 
-		claims := token.Auth0TokenClaims{}
+		claims := users.Auth0TokenClaims{}
 
 		err = claimsParser.Parse(tokenString, &claims)
 
@@ -46,19 +46,19 @@ func JwtAuth0Middleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 	}
 }
 
-func JwtClerkMiddleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
+func JWTClerkMiddleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 	claimsParser := middleware.NewJwtClaimsRSAParser(rsaPublicKey)
 
 	return func(c *gin.Context) {
 
-		tokenString, err := token.ParseToken(c)
+		tokenString, err := users.ParseToken(c)
 
 		if err != nil {
 			web.UnauthorizedResp(c, ErrInvalidClerkToken)
 			return
 		}
 
-		claims := token.ClerkTokenClaims{}
+		claims := users.ClerkTokenClaims{}
 
 		err = claimsParser.Parse(tokenString, &claims)
 
@@ -78,19 +78,19 @@ func JwtClerkMiddleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 	}
 }
 
-func JwtSupabaseMiddleware(secret string) gin.HandlerFunc {
+func JWTSupabaseMiddleware(secret string) gin.HandlerFunc {
 	claimsParser := middleware.NewJwtClaimsHMACParser(secret)
 
 	return func(c *gin.Context) {
 
-		tokenString, err := token.ParseToken(c)
+		tokenString, err := users.ParseToken(c)
 
 		if err != nil {
 			web.UnauthorizedResp(c, ErrInvalidSupabaseToken)
 			return
 		}
 
-		claims := token.SupabaseTokenClaims{}
+		claims := users.SupabaseTokenClaims{}
 
 		log.Debug().Msgf("token %s", tokenString)
 

@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-users"
 
 	"github.com/antonybholmes/go-users/middleware"
-	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
 
 	"github.com/gin-gonic/gin"
@@ -14,12 +14,12 @@ import (
 
 // AccessTokenRulesMiddleware checks if the user has access based on the access token
 // and the rules defined in the rule engine.
-func AccessTokenRulesMiddleware(userClaimsParser *middleware.UserJWTParser, ruleEngine *RuleEngine) gin.HandlerFunc {
+func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngine *RuleEngine) gin.HandlerFunc {
 	// create a function that extracts user from context
 
 	return func(c *gin.Context) {
 		// extract userToken from context
-		userToken, err := userClaimsParser.Parse(c)
+		userToken, err := claimsParser.Parse(c)
 
 		log.Debug().Msgf("parsing user token: %v, err: %v", userToken, err)
 
@@ -30,7 +30,7 @@ func AccessTokenRulesMiddleware(userClaimsParser *middleware.UserJWTParser, rule
 		}
 
 		// check it is an access token
-		if userToken.Type != token.TokenTypeAccess {
+		if userToken.Type != users.TokenTypeAccess {
 			web.ForbiddenResp(c, fmt.Errorf("invalid token type"))
 			c.Abort()
 			return

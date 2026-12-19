@@ -10,7 +10,7 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/client"
-	"github.com/antonybholmes/go-users/token"
+
 	"github.com/antonybholmes/go-web/middleware"
 	webquery "github.com/antonybholmes/go-web/query"
 
@@ -31,7 +31,7 @@ type (
 		Email       *webforms.EmailAddress
 		UserBodyReq *users.UserBodyReq
 		AuthUser    *users.User
-		Claims      *token.AuthUserJwtClaims
+		Claims      *users.AuthUserJWTClaims
 		Page        *sysdb.RecordPage
 		//Timezone    *time.Location
 		ClientInfo *client.ClientInfo
@@ -286,7 +286,7 @@ func (v *Validator) LoadTokenClaims() *Validator {
 			return v
 		}
 
-		v.Claims = user.(*token.AuthUserJwtClaims)
+		v.Claims = user.(*users.AuthUserJWTClaims)
 
 	}
 
@@ -349,7 +349,7 @@ func (v *Validator) CheckIsValidRefreshToken() *Validator {
 		return v
 	}
 
-	if v.Claims.Type != token.TokenTypeRefresh {
+	if v.Claims.Type != users.TokenTypeRefresh {
 		v.Err = middleware.NewTokenError("no refresh token")
 	}
 
@@ -364,7 +364,7 @@ func (v *Validator) CheckIsValidAccessToken() *Validator {
 		return v
 	}
 
-	if v.Claims.Type != token.TokenTypeAccess {
+	if v.Claims.Type != users.TokenTypeAccess {
 		v.Err = middleware.NewTokenError("no access token")
 	}
 

@@ -3,8 +3,8 @@ package oauth2
 import (
 	"fmt"
 
+	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/oauth2"
-	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
 
@@ -12,9 +12,9 @@ import (
 )
 
 // OpenID Connect JWT Middleware
-func JwtOIDCMiddleware(verifier *oauth2.OIDCVerifier) gin.HandlerFunc {
+func JWTOIDCMiddleware(verifier *oauth2.OIDCVerifier) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		tokenString, err := token.ParseToken(c)
+		tokenString, err := users.ParseToken(c)
 
 		if err != nil {
 			web.UnauthorizedResp(c, middleware.NewTokenError(fmt.Sprintf("token is not valid: %s", err.Error())))

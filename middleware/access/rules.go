@@ -11,7 +11,7 @@ import (
 	"github.com/antonybholmes/go-sys/collections"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
-	"github.com/antonybholmes/go-users/token"
+
 	"github.com/antonybholmes/go-web"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -222,7 +222,7 @@ func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 // it returns an error.
 func (re *RuleEngine) getPermissionsFromExactPath(path string,
 	method MethodType,
-	authUserClaims *token.AuthUserJwtClaims) (collections.Set[string], error) {
+	authUserClaims *users.AuthUserJWTClaims) (collections.Set[string], error) {
 
 	log.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, authUserClaims.Type, path)
 
@@ -240,7 +240,7 @@ func (re *RuleEngine) getPermissionsFromExactPath(path string,
 
 func (re *RuleEngine) GetRoutePermissions(path string,
 	method MethodType,
-	authUserClaims *token.AuthUserJwtClaims) (collections.Set[string], error) {
+	authUserClaims *users.AuthUserJWTClaims) (collections.Set[string], error) {
 
 	path = normalizePath(path)
 
@@ -257,7 +257,7 @@ func (re *RuleEngine) GetRoutePermissions(path string,
 
 func (re *RuleEngine) IsAccessAllowed(path string,
 	method MethodType,
-	token *token.AuthUserJwtClaims) error {
+	token *users.AuthUserJWTClaims) error {
 
 	// Admin has access to everything so don't need to check permissions specifically.
 	if users.HasAdminPermission(token.Permissions) {
