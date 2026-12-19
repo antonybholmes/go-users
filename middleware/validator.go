@@ -52,8 +52,7 @@ type (
 
 func NewValidator(c *gin.Context) *Validator {
 	return &Validator{
-		c: c,
-
+		c:    c,
 		Page: sysdb.DefaultRecordPage,
 	}
 

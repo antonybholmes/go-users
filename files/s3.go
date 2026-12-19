@@ -26,8 +26,7 @@ const (
 		VALUES (@name, @display_name, @region ) 
 		ON CONFLICT (name) DO UPDATE
 		SET updated_at = NOW()
-		RETURNING id, name, display_name, region, created_at, updated_at
-	`
+		RETURNING id, name, display_name, region, created_at, updated_at`
 
 	GetBucketSql = `SELECT 
 		id,
@@ -113,18 +112,6 @@ func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*aws.Use
 	return s.dbBucket, nil
 }
 
-// func (s *UserS3DBStore) GetBucket(ctx context.Context, id string) (*awsweb.S3DBBucket, error) {
-// 	row := s.Pool.QueryRow(ctx, GetBucketSql, pgx.NamedArgs{"id": id})
-// 	bucket := awsweb.S3DBBucket{}
-// 	err := row.Scan(&bucket.ID, &bucket.Name, &bucket.DisplayName, &bucket.Region, &bucket.CreatedAt, &bucket.UpdatedAt)
-
-// 	if err != nil {
-// 		return nil, fmt.Errorf("find bucket: %w", err)
-// 	}
-
-// 	return &bucket, nil
-// }
-
 func (s *UserS3DBStore) InsertObject(ctx context.Context,
 	file *UserFile) error {
 	txRun := sysdb.NewTxRun(s.UserFileDB.Pool)
@@ -137,7 +124,9 @@ func (s *UserS3DBStore) InsertObject(ctx context.Context,
 }
 
 // Transactional version of InsertBucket that uses an existing transaction.
-func InsertBucketTx(ctx context.Context, tx pgx.Tx, bucket *awsweb.S3Bucket) (*aws.UserS3Bucket, error) {
+func InsertBucketTx(ctx context.Context,
+	tx pgx.Tx,
+	bucket *awsweb.S3Bucket) (*aws.UserS3Bucket, error) {
 
 	args := pgx.NamedArgs{
 		"name":         bucket.Name,
