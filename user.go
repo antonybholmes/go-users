@@ -10,7 +10,7 @@ import (
 
 	"github.com/antonybholmes/go-sys"
 	sysdb "github.com/antonybholmes/go-sys/db"
-	webclient "github.com/antonybholmes/go-web/client"
+	"github.com/antonybholmes/go-users/client"
 	webforms "github.com/antonybholmes/go-web/forms"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -33,7 +33,7 @@ type (
 	User struct {
 		EmailVerifiedAt *time.Time             `json:"-"`
 		Email           *webforms.EmailAddress `json:"email,omitempty"`
-		ClientInfo      *webclient.ClientInfo  `json:"client,omitempty"`
+		ClientInfo      *client.ClientInfo     `json:"client,omitempty"`
 		PictureUrl      string                 `json:"pictureUrl,omitempty"`
 		HashedPassword  string                 `json:"-"`
 		sysdb.UUIDEntity

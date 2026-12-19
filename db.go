@@ -6,7 +6,7 @@ import (
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	webclient "github.com/antonybholmes/go-web/client"
+	"github.com/antonybholmes/go-users/client"
 	webforms "github.com/antonybholmes/go-web/forms"
 )
 
@@ -84,7 +84,7 @@ type (
 		// create a new api key for a user, adminMode allows creating keys for other users
 		CreateApiKeyForUser(ctx context.Context, user *User, adminMode bool) error
 
-		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, location *webclient.ClientInfo) (*User, error)
+		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, location *client.ClientInfo) (*User, error)
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
@@ -93,7 +93,7 @@ type (
 			name string,
 			pictureUrl string,
 			authProvider string,
-			timezone *webclient.ClientInfo) (*User, error)
+			timezone *client.ClientInfo) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
@@ -116,6 +116,6 @@ type (
 			emailIsVerified bool,
 			authProvider string,
 			adminMode bool,
-			timezone *webclient.ClientInfo) (*User, error)
+			timezone *client.ClientInfo) (*User, error)
 	}
 )

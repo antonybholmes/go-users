@@ -9,8 +9,8 @@ import (
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-users/client"
 	"github.com/antonybholmes/go-users/token"
-	webclient "github.com/antonybholmes/go-web/client"
 	"github.com/antonybholmes/go-web/middleware"
 	webquery "github.com/antonybholmes/go-web/query"
 
@@ -34,7 +34,7 @@ type (
 		Claims      *token.AuthUserJwtClaims
 		Page        *sysdb.RecordPage
 		//Timezone    *time.Location
-		ClientInfo *webclient.ClientInfo
+		ClientInfo *client.ClientInfo
 
 		IDs []uuid.UUID
 		ID  uuid.UUID
@@ -157,7 +157,7 @@ func (v *Validator) CheckClientInfo() *Validator {
 		return v
 	}
 
-	clientInfo, err := webclient.GetClientInfo(v.c)
+	clientInfo, err := client.GetClientInfo(v.c)
 
 	if err != nil {
 		v.Err = err

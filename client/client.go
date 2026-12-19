@@ -1,0 +1,44 @@
+package client
+
+import (
+	"net/netip"
+
+	sysdb "github.com/antonybholmes/go-sys/db"
+	"github.com/gin-gonic/gin"
+)
+
+type (
+	ClientInfo struct {
+		ClientIP  netip.Addr `json:"ip,omitempty"`
+		UserAgent string     `json:"agent,omitempty"`
+		sysdb.UUIDEntity
+		Location
+	}
+)
+
+func NewClientInfo(c *gin.Context) (*ClientInfo, error) {
+	client := &ClientInfo{
+		Timezone:  NoTimezone(),
+		ClientIP:  netip.IPv4Unspecified(),
+		UserAgent: c.Request.UserAgent(),
+	}
+
+	ip, err := GetRealClientIP(c)
+	if err != nil {
+		return client, err
+	}
+
+	client.ClientIP = ip
+
+	return client, nil
+}
+
+func (ci *ClientInfo) Copy() *ClientInfo {
+	if ci == nil {
+		return nil
+	}
+
+	copy := *ci
+	copy.Timezone = ci.Timezone.Copy()
+	return &copy
+}

@@ -14,7 +14,7 @@ type (
 		Permissions []string `json:"permissions"`
 	}
 
-	RBACEntity sysdb.UUIDEntityNoJSONID
+	RBACEntity sysdb.UUIDEntity
 
 	RBACPermission RBACEntity
 
