@@ -127,40 +127,6 @@ func (u *UserFile) SetSize(size int64) *UserFile {
 	return u
 }
 
-// func (u *UserFile) SetContent(content io.ReadSeeker) *UserFile {
-// 	if content == nil {
-// 		u.err = fmt.Errorf("content is nil")
-// 		return u
-// 	}
-
-// 	mime, err := webforms.DetectMIME(content)
-// 	if err != nil {
-// 		u.err = fmt.Errorf("detect MIME type: %w", err)
-// 		return u
-// 	}
-
-// 	// Get size without altering the read position of the content.
-// 	size, err := content.Seek(0, io.SeekEnd)
-// 	if err != nil {
-// 		u.err = fmt.Errorf("get content size: %w", err)
-// 		return u
-// 	}
-// 	_, err = content.Seek(0, io.SeekStart)
-// 	if err != nil {
-// 		u.err = fmt.Errorf("reset content position: %w", err)
-// 		return u
-// 	}
-// 	u.Size = size
-
-// 	contentType := mime.String()
-
-// 	u.Content = content
-// 	u.ContentType = contentType
-// 	u.UpdatedAt = time.Now().UTC()
-
-// 	return u
-// }
-
 func NewUserFileFromLocal(filepath string) *UserFile {
 
 	file, err := os.Open(filepath)

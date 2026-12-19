@@ -34,39 +34,60 @@ type (
 )
 
 const (
-	InsertBucketSql = `
-		INSERT INTO files.s3_buckets ( name, display_name, region ) 
-		VALUES (@name, @display_name, @region ) 
+	InsertBucketSql = `INSERT INTO files.s3_buckets (
+			name, 
+			display_name, 
+			region
+		) 
+		VALUES (
+			@name, 
+			@display_name, 
+			@region 
+		) 
 		ON CONFLICT (name) DO UPDATE
 		SET updated_at = NOW()
-		RETURNING id, name, display_name, region, created_at, updated_at`
+		RETURNING 
+			id, 
+			name, 
+			display_name, 
+			region, 
+			created_at, 
+			updated_at`
 
 	GetBucketSql = `SELECT 
-		id,
-		name,
-		display_name,
-		region,
-		created_at,
-		updated_at 
+			id,
+			name,
+			display_name,
+			region,
+			created_at,
+			updated_at 
 		FROM 
 		files.s3_buckets WHERE 
 		id = @id::uuid`
 
 	FindBucketSql = `SELECT 
-		id,
-		name,
-		display_name,
-		region,
-		created_at,
-		updated_at 
+			id,
+			name,
+			display_name,
+			region,
+			created_at,
+			updated_at 
 		FROM 
 		files.s3_buckets WHERE 
 		name LIKE @search OR display_name LIKE @search`
 
-	InsertObjectSql = `INSERT INTO files.s3_objects 
-		(id, file_id, bucket_id, object_key)
-		VALUES 
-		(@id::uuid, @file_id::uuid, @bucket_id::uuid, @object_key)
+	InsertObjectSql = `INSERT INTO files.s3_objects (
+			id, 
+			file_id, 
+			bucket_id, 
+			object_key
+		)
+		VALUES (
+			@id::uuid, 
+			@file_id::uuid, 
+			@bucket_id::uuid, 
+			@object_key
+		)
 		ON CONFLICT (id) DO NOTHING`
 )
 
@@ -75,9 +96,8 @@ func NewS3Object(key string) (*UserS3Object, error) {
 	id := uuid.NewV7()
 
 	object := UserS3Object{
-		ID:  id,
-		Key: key,
-
+		ID:        id,
+		Key:       key,
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
 	}
@@ -133,9 +153,6 @@ func (s *UserS3DBStore) InsertBucketTx(ctx context.Context, tx pgx.Tx) (*UserS3B
 		return nil, err
 	}
 
-	// If no error assign the returned bucket to the outer variable.
-	// s.dbBucket is already assigned above, no need to reassign.
-
 	// Once inserted, return the bucket.
 	return s.dbBucket, nil
 }
@@ -146,7 +163,6 @@ func (s *UserS3DBStore) InsertObject(ctx context.Context,
 
 	return txRun.Run(ctx,
 		func(ctx context.Context, tx pgx.Tx) error {
-
 			return s.InsertS3ObjectTx(ctx, tx, file)
 		})
 }

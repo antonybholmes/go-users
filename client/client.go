@@ -9,7 +9,7 @@ import (
 
 type (
 	ClientInfo struct {
-		ClientIP  netip.Addr `json:"ip,omitempty"`
+		ClientIP  netip.Addr `json:"ip,omitzero"`
 		UserAgent string     `json:"agent,omitempty"`
 		sysdb.UUIDEntity
 		Location

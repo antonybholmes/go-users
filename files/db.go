@@ -22,13 +22,6 @@ type (
 )
 
 const (
-	// InsertContentTypeSql = `INSERT INTO files.content_types
-	// 	(name)
-	// 	VALUES
-	// 	(@name)
-	// 	ON CONFLICT (name) DO UPDATE SET updated_at = NOW()
-	// 	RETURNING id, name, description, created_at, updated_at`
-
 	InsertFileSql = `INSERT INTO files.files 
 		(id, user_id, filename, content_type, origin, size_bytes)
 		VALUES 
@@ -72,22 +65,6 @@ func NewUserFileDBStore(pool *pgxpool.Pool) *UserFileDBStore {
 	}
 }
 
-// func (s *UserFileDBStore) InsertContentType(ctx context.Context, name string) (*files.ContentType, error) {
-// 	var contentType *files.ContentType
-
-// 	txRun := sysdb.NewTxRun(s.Pool)
-
-// 	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-// 		var err error
-// 		contentType, err = InsertContentTypeTx(ctx, tx, name)
-// 		return err
-// 	}); err != nil {
-// 		return nil, fmt.Errorf("insert content type: %w", err)
-// 	}
-
-// 	return contentType, nil
-// }
-
 func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*UserFile, error) {
 	var file UserFile
 
@@ -126,11 +103,6 @@ func InsertFileTx(ctx context.Context,
 
 	log.Debug().Any("fileId", file).Msg("Inserting file")
 
-	// contentType, err := InsertContentTypeTx(ctx, tx, file.ContentType)
-	// if err != nil {
-	// 	return err
-	// }
-
 	args := pgx.NamedArgs{
 		"id":           file.ID,
 		"filename":     file.Name,
@@ -153,21 +125,3 @@ func InsertFileTx(ctx context.Context,
 
 	return nil
 }
-
-// func InsertContentTypeTx(ctx context.Context, tx pgx.Tx, name string) (*files.ContentType, error) {
-// 	var contentType files.ContentType
-
-// 	row := tx.QueryRow(ctx, InsertContentTypeSql, pgx.NamedArgs{
-// 		"name": name,
-// 	})
-
-// 	if err := row.Scan(&contentType.ID,
-// 		&contentType.Name,
-// 		&contentType.Description,
-// 		&contentType.CreatedAt,
-// 		&contentType.UpdatedAt); err != nil {
-// 		return nil, fmt.Errorf("insert content type: %w", err)
-// 	}
-
-// 	return &contentType, nil
-// }
