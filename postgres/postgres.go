@@ -184,7 +184,7 @@ const (
 
 	DeleteUserSql = `DELETE FROM users WHERE id = @id::uuid`
 
-	CountUsersSql = `SELECT COUNT(ID) FROM users`
+	CountUsersSql = `SELECT COUNT(id) FROM users`
 
 	FindRoleByIDSql = `SELECT 
 		rbac.roles.id, 
@@ -266,13 +266,18 @@ func (pgdb *PostgresUserDB) NumUsers(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) ([]*users.User, error) {
+func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*users.UserSearchResults, error) {
 
+	var n int
 	authUsers := make([]*users.User, 0, page.PageSize)
 
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+
+		if err := tx.QueryRow(ctx, CountUsersSql).Scan(&n); err != nil {
+			return err
+		}
 
 		rows, err := tx.Query(ctx,
 			UsersSql,
@@ -320,7 +325,11 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 		return nil, err
 	}
 
-	return authUsers, nil
+	stats := sysdb.NewRecordStats(n, page.PageSize)
+
+	results := users.NewUserSearchResults(authUsers, stats)
+
+	return results, nil
 }
 
 func (pgdb *PostgresUserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {

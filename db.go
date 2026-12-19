@@ -14,7 +14,7 @@ type (
 	UserDB interface {
 		NumUsers(ctx context.Context) (int, error)
 
-		Users(ctx context.Context, page *sysdb.RecordPage) ([]*User, error)
+		Users(ctx context.Context, page *sysdb.RecordPage) (*UserSearchResults, error)
 
 		DeleteUser(ctx context.Context, id uuid.UUID) error
 
@@ -118,4 +118,16 @@ type (
 			adminMode bool,
 			timezone *client.ClientInfo) (*User, error)
 	}
+
+	UserSearchResults struct {
+		Stats *sysdb.RecordStats
+		Users []*User
+	}
 )
+
+func NewUserSearchResults(users []*User, stats *sysdb.RecordStats) *UserSearchResults {
+	return &UserSearchResults{
+		Stats: stats,
+		Users: users,
+	}
+}
