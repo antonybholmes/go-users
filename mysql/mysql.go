@@ -329,7 +329,7 @@ func (mydb *MySQLUserDB) FindUserByEmail(email *webforms.EmailAddress) (*users.U
 // 	return mydb.findUser(mydb.db.QueryRow(FindUserByUsernameSql, username))
 // }
 
-func (mydb *MySQLUserDB) FindUserById(id uuid.UUID) (*users.User, error) {
+func (mydb *MySQLUserDB) FindUserByID(id uuid.UUID) (*users.User, error) {
 	return mydb.findUser(mydb.db.QueryRow(FindUserByIdSql, id))
 }
 
@@ -389,7 +389,7 @@ func (mydb *MySQLUserDB) FindUserByApiKey(key string) (*users.User, error) {
 		return nil, err
 	}
 
-	return mydb.FindUserById(userId)
+	return mydb.FindUserByID(userId)
 }
 
 func (mydb *MySQLUserDB) AddGroupsToUser(authUser *users.User) error {
@@ -855,7 +855,7 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *webforms.EmailAddress,
 		}
 
 		// ensure user is the updated version
-		return mydb.FindUserById(authUser.ID)
+		return mydb.FindUserByID(authUser.ID)
 	}
 
 	// try to create user if user does not exist
@@ -920,5 +920,5 @@ func (mydb *MySQLUserDB) CreateOrUpdateUser(email *webforms.EmailAddress,
 	}
 
 	// return the updated version
-	return mydb.FindUserById(authUser.ID)
+	return mydb.FindUserByID(authUser.ID)
 }

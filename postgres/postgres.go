@@ -167,8 +167,15 @@ const (
 	InsertApiKeySql = `INSERT INTO api_keys (user_id, api_key) 
 		VALUES(@user_id, @api_key) ON CONFLICT DO NOTHING`
 
-	SetEmailVerifiedSql = `UPDATE users SET email_verified_at = @time WHERE users.id = @id::uuid`
-	SetPasswordSql      = `UPDATE users SET password = @password WHERE users.id = @id::uuid`
+	SetEmailVerifiedSql = `UPDATE 
+		users SET 
+			email_verified_at = now() 
+		WHERE 
+			users.id = @id::uuid
+		RETURNING 
+			email_verified_at`
+
+	SetPasswordSql = `UPDATE users SET password = @password WHERE users.id = @id::uuid`
 	//SetUsernameSql      = `UPDATE users SET username = @username WHERE users.id = @id::uuid`
 
 	SetInfoSql       = `UPDATE users SET name = @name WHERE users.id = @id::uuid`
@@ -179,7 +186,7 @@ const (
 
 	CountUsersSql = `SELECT COUNT(ID) FROM users`
 
-	FindRoleByIdSql = `SELECT 
+	FindRoleByIDSql = `SELECT 
 		rbac.roles.id, 
 		rbac.roles.name,
 		rbac.roles.description 
@@ -200,7 +207,7 @@ const (
 		FROM rbac.groups
 		ORDER BY rbac.groups.name`
 
-	FindGroupByIdSql = `SELECT 
+	FindGroupByIDSql = `SELECT 
 		rbac.groups.id,
 		rbac.groups.name,
 		rbac.groups.description 
@@ -337,7 +344,7 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 
 func (pgdb *PostgresUserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 
-	authUser, err := pgdb.FindUserById(ctx, id)
+	authUser, err := pgdb.FindUserByID(ctx, id)
 
 	if err != nil {
 		return err
@@ -392,7 +399,7 @@ func (pgdb *PostgresUserDB) FindUserByEmail(ctx context.Context, email *webforms
 // 		pgx.NamedArgs{"username": username})
 // }
 
-func (pgdb *PostgresUserDB) FindUserById(ctx context.Context, id uuid.UUID) (*users.User, error) {
+func (pgdb *PostgresUserDB) FindUserByID(ctx context.Context, id uuid.UUID) (*users.User, error) {
 	// the special nil UUID is reserved and cannot be used as user id
 	if id == uuid.Nil() {
 		return nil, users.NewAccountError("user id is empty")
@@ -488,7 +495,7 @@ func (pgdb *PostgresUserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID)
 		return nil, err
 	}
 
-	return pgdb.FindUserById(ctx, userId)
+	return pgdb.FindUserByID(ctx, userId)
 }
 
 func (pgdb *PostgresUserDB) AddGroupsToUser(ctx context.Context,
@@ -756,11 +763,11 @@ func (pgdb *PostgresUserDB) FindRoleByName(ctx context.Context, name string) (*u
 	return &role, nil
 }
 
-func (pgdb *PostgresUserDB) FindRoleById(ctx context.Context, id uuid.UUID) (*users.RBACRole, error) {
+func (pgdb *PostgresUserDB) FindRoleByID(ctx context.Context, id uuid.UUID) (*users.RBACRole, error) {
 
 	var role users.RBACRole
 
-	err := pgdb.Pool.QueryRow(ctx, FindRoleByIdSql, pgx.NamedArgs{"id": id}).Scan(&role.ID,
+	err := pgdb.Pool.QueryRow(ctx, FindRoleByIDSql, pgx.NamedArgs{"id": id}).Scan(&role.ID,
 		&role.Name,
 		&role.Description)
 
@@ -772,11 +779,13 @@ func (pgdb *PostgresUserDB) FindRoleById(ctx context.Context, id uuid.UUID) (*us
 }
 
 // FindGroupByName finds group by public id or name
-func (pgdb *PostgresUserDB) FindGroupById(ctx context.Context, id uuid.UUID) (*users.RBACGroup, error) {
+func (pgdb *PostgresUserDB) FindGroupByID(ctx context.Context, id uuid.UUID) (*users.RBACGroup, error) {
 
 	var group users.RBACGroup
 
-	err := pgdb.Pool.QueryRow(ctx, FindGroupByIdSql, pgx.NamedArgs{"id": id}).Scan(&group.ID,
+	err := pgdb.Pool.QueryRow(ctx,
+		FindGroupByIDSql,
+		pgx.NamedArgs{"id": id}).Scan(&group.ID,
 		&group.Name,
 		&group.Description)
 
@@ -791,7 +800,9 @@ func (pgdb *PostgresUserDB) findGroupByName(ctx context.Context, tx pgx.Tx, name
 
 	var group users.RBACGroup
 
-	err := tx.QueryRow(ctx, FindGroupByNameSql, pgx.NamedArgs{"name": name}).Scan(&group.ID,
+	err := tx.QueryRow(ctx,
+		FindGroupByNameSql,
+		pgx.NamedArgs{"name": name}).Scan(&group.ID,
 		&group.Name,
 		&group.Description)
 
@@ -805,19 +816,17 @@ func (pgdb *PostgresUserDB) findGroupByName(ctx context.Context, tx pgx.Tx, name
 // set that the email is verified by updating the verification timestamp
 // to something other than epoch date
 func (pgdb *PostgresUserDB) SetEmailIsVerified(ctx context.Context, user *users.User) (*time.Time, error) {
+	var emailVerifiedAt *time.Time = nil
 
-	// use in utc
-	now := time.Now().UTC()
-
-	_, err := pgdb.Pool.Exec(ctx, SetEmailVerifiedSql, pgx.NamedArgs{"id": user.ID, "time": now})
-
-	if err != nil {
+	if err := pgdb.Pool.QueryRow(ctx,
+		SetEmailVerifiedSql,
+		pgx.NamedArgs{"id": user.ID}).Scan(&emailVerifiedAt); err != nil {
 		return nil, users.NewAccountError("could not verify email address")
 	}
 
-	user.EmailVerifiedAt = &now
+	user.EmailVerifiedAt = emailVerifiedAt
 
-	return &now, nil
+	return emailVerifiedAt, nil
 }
 
 // func (pgdb *PostgresUserDB) SetUsername(ctx context.Context, user *users.User, username string, adminMode bool) (string, error) {
@@ -969,7 +978,7 @@ func (pgdb *PostgresUserDB) setUserGroupsTx(ctx context.Context,
 	}
 
 	for _, group := range groups {
-		g, err := pgdb.FindGroupById(ctx, group)
+		g, err := pgdb.FindGroupByID(ctx, group)
 
 		if err != nil {
 			return err

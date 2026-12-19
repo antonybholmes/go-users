@@ -174,7 +174,7 @@ func (v *Validator) LoadAuthUserFromBodyID(userDB users.UserDB) *Validator {
 		return v
 	}
 
-	authUser, err := userDB.FindUserById(v.c.Request.Context(), v.UserBodyReq.ID)
+	authUser, err := userDB.FindUserByID(v.c.Request.Context(), v.UserBodyReq.ID)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -313,7 +313,7 @@ func (v *Validator) LoadAuthUserFromToken(userDB users.UserDB) *Validator {
 		return v
 	}
 
-	authUser, err := userDB.FindUserById(v.c.Request.Context(), userId)
+	authUser, err := userDB.FindUserByID(v.c.Request.Context(), userId)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -455,7 +455,7 @@ func (v *Validator) LoadAuthUserFromID(userDB users.UserDB) *Validator {
 		return v
 	}
 
-	authUser, err := userDB.FindUserById(v.c.Request.Context(), v.ID)
+	authUser, err := userDB.FindUserByID(v.c.Request.Context(), v.ID)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
