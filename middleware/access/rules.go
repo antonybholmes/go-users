@@ -1,4 +1,4 @@
-package rules
+package access
 
 import (
 	"encoding/json"
@@ -222,9 +222,7 @@ func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 // it returns an error.
 func (re *RuleEngine) getPermissionsFromExactPath(path string,
 	method MethodType,
-	authUserClaims *token.AuthUserJwtClaims,
-
-) (collections.Set[string], error) {
+	authUserClaims *token.AuthUserJwtClaims) (collections.Set[string], error) {
 
 	log.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, authUserClaims.Type, path)
 
@@ -257,7 +255,9 @@ func (re *RuleEngine) GetRoutePermissions(path string,
 
 }
 
-func (re *RuleEngine) IsAccessAllowed(path string, method MethodType, token *token.AuthUserJwtClaims) error {
+func (re *RuleEngine) IsAccessAllowed(path string,
+	method MethodType,
+	token *token.AuthUserJwtClaims) error {
 
 	// Admin has access to everything so don't need to check permissions specifically.
 	if users.HasAdminPermission(token.Permissions) {
