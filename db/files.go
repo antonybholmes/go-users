@@ -113,7 +113,7 @@ func (s *UserFileDBStore) InsertFile(ctx context.Context,
 ) error {
 	txRun := sysdb.NewTxRun(s.Pool)
 
-	return txRun.RunTx(ctx,
+	return txRun.Run(ctx,
 		func(ctx context.Context, tx pgx.Tx) error {
 			return InsertFileTx(ctx, tx, file)
 		})

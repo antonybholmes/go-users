@@ -78,7 +78,7 @@ func (s *UserS3DBStore) InsertBucket(ctx context.Context) (*aws.UserS3Bucket, er
 
 	txRun := sysdb.NewTxRun(s.Pool())
 
-	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		b, err := InsertBucketTx(ctx, tx, s.Bucket)
 
 		// If no error assign the returned bucket to the outer variable.
@@ -130,7 +130,7 @@ func (s *UserS3DBStore) InsertObject(ctx context.Context,
 	file *files.UserFile) error {
 	txRun := sysdb.NewTxRun(s.UserFileDB.Pool)
 
-	return txRun.RunTx(ctx,
+	return txRun.Run(ctx,
 		func(ctx context.Context, tx pgx.Tx) error {
 
 			return s.InsertS3ObjectTx(ctx, tx, file)

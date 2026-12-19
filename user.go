@@ -11,8 +11,8 @@ import (
 
 	"github.com/antonybholmes/go-sys"
 	sysdb "github.com/antonybholmes/go-sys/db"
+	webclient "github.com/antonybholmes/go-web/client"
 	webforms "github.com/antonybholmes/go-web/forms"
-	webloc "github.com/antonybholmes/go-web/location"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -34,7 +34,7 @@ type (
 	User struct {
 		EmailVerifiedAt *time.Time             `json:"-"`
 		Email           *webforms.EmailAddress `json:"email,omitempty"`
-		Location        *webloc.Location       `json:"location,omitempty"`
+		ClientInfo      *webclient.ClientInfo  `json:"client,omitempty"`
 		PictureUrl      string                 `json:"pictureUrl,omitempty"`
 		HashedPassword  string                 `json:"-"`
 		sysdb.UUIDEntity
@@ -67,8 +67,8 @@ type (
 
 		FindRoleByName(ctx context.Context, name string) (*RBACRole, error)
 		FindRoleById(ctx context.Context, id uuid.UUID) (*RBACRole, error)
-		FindGroupById(ctx context.Context, id uuid.UUID) (*RBACGroup, error)
-		FindGroupByName(ctx context.Context, name string) (*RBACGroup, error)
+		//FindGroupById(ctx context.Context, id uuid.UUID) (*RBACGroup, error)
+		//FindGroupByName(ctx context.Context, name string) (*RBACGroup, error)
 
 		// Mark a user's email as verified
 		SetEmailIsVerified(ctx context.Context, user *User) (*time.Time, error)
@@ -110,14 +110,14 @@ type (
 			adminMode bool) error
 
 		// add a group to a user
-		AddUserToGroup(ctx context.Context, user *User,
-			group *RBACGroup,
-			adminMode bool) error
+		// AddUserToGroup(ctx context.Context, user *User,
+		// 	group *RBACGroup,
+		// 	adminMode bool) error
 
 		// create a new api key for a user, adminMode allows creating keys for other users
 		CreateApiKeyForUser(ctx context.Context, user *User, adminMode bool) error
 
-		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, location *webloc.Location) (*User, error)
+		CreateUserFromSignup(ctx context.Context, user *UserBodyReq, location *webclient.ClientInfo) (*User, error)
 
 		// assumes email is verified by OAuth2 provider so will auto
 		// create an account if one doesn't exist for the email address
@@ -126,7 +126,7 @@ type (
 			name string,
 			pictureUrl string,
 			authProvider string,
-			timezone *webloc.Location) (*User, error)
+			timezone *webclient.ClientInfo) (*User, error)
 
 		// create a complete new user, this is more for
 		// traditional logins, generally CreateUserFromOAuth2 is preferred
@@ -149,7 +149,7 @@ type (
 			emailIsVerified bool,
 			authProvider string,
 			adminMode bool,
-			timezone *webloc.Location) (*User, error)
+			timezone *webclient.ClientInfo) (*User, error)
 	}
 )
 

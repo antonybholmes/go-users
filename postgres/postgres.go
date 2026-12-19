@@ -7,12 +7,13 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/antonybholmes/go-web/client"
 	webforms "github.com/antonybholmes/go-web/forms"
-	webloc "github.com/antonybholmes/go-web/location"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
+	webclient "github.com/antonybholmes/go-web/client"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -31,10 +32,6 @@ const (
 		picture_url,
 		is_locked, 
 		password,
-		region,
-		city,
-		country,
-		timezone,
 		email_verified_at, 
 		created_at, 
 		updated_at
@@ -50,12 +47,15 @@ const (
 	//FindUserByUsernameSql = SelectUsersSql + ` WHERE users.username = @username`
 
 	FindUserByApiKeySql = `SELECT 
-		id, user_id, api_key
+		id, 
+		user_id, 
+		api_key
 		FROM api_keys 
 		WHERE api_key = @api_key::uuid`
 
 	UserApiKeysSql = `SELECT 
-		id, api_key
+		id, 
+		api_key
 		FROM api_keys 
 		WHERE user_id = @id::uuid
 		ORDER BY api_key`
@@ -99,10 +99,6 @@ const (
 			name, 
 			picture_url, 
 			email_verified_at,
-			region,
-			city,
-			country,
-			timezone
 		) 
 		VALUES (
 			@email, 
@@ -110,20 +106,12 @@ const (
 			@name, 
 			@picture_url, 
 			@email_verified_at,
-			@region,
-			@city,
-			@country,
-			@timezone
 		) 
 		ON CONFLICT (email) DO UPDATE SET 
 			password = EXCLUDED.password,
 			name = EXCLUDED.name,
 			picture_url = EXCLUDED.picture_url,
 			email_verified_at = EXCLUDED.email_verified_at,
-			region  = COALESCE(NULLIF(EXCLUDED.region, ''), users.region),
-			city  = COALESCE(NULLIF(EXCLUDED.city, ''), 	users.city),
-			country = COALESCE(NULLIF(EXCLUDED.country, ''), users.country),
-			timezone = COALESCE(NULLIF(EXCLUDED.timezone, ''), users.timezone),
 			updated_at = now()
 		RETURNING 
 			id,
@@ -132,14 +120,43 @@ const (
 			picture_url,
 			is_locked, 
 			password,
-			region,
-			city,
-			country,
-			timezone,
 			email_verified_at, 
 			created_at, 
 			updated_at,
 			(created_at = updated_at) AS inserted`
+
+	InsertLoginSql = `INSERT INTO logins (
+			user_id, 
+			ip_address,
+			user_agent,
+			region,
+			city,
+			country,
+			timezone
+		) 
+		VALUES(
+			@user_id, 
+			@ip_address, 
+			@user_agent, 
+			@region, 
+			@city, 
+			@country, 
+			@timezone
+		)`
+
+	LastLoginSql = `SELECT
+			id,
+			ip_address,
+			user_agent,
+			region,
+			city,
+			country,
+			timezone,
+			created_at,
+			updated_at
+		FROM logins 
+		WHERE user_id = @id::uuid 
+		ORDER BY created_at DESC LIMIT 1`
 
 	DeleteUserGroupsSql = "DELETE FROM rbac.user_groups WHERE user_id = @id::uuid"
 
@@ -269,9 +286,9 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 	for rows.Next() {
 		// need to initialize slices here to avoid nil
 		authUser := users.User{
-			Groups:   make([]*users.RBACGroup, 0, 5),
-			ApiKeys:  make([]uuid.UUID, 0, 5),
-			Location: &webloc.Location{},
+			Groups:     make([]*users.RBACGroup, 0, 5),
+			ApiKeys:    make([]uuid.UUID, 0, 5),
+			ClientInfo: &webclient.ClientInfo{},
 		}
 
 		err := rows.Scan(&authUser.ID,
@@ -280,10 +297,10 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
 			&authUser.HashedPassword,
-			&authUser.Location.Region,
-			&authUser.Location.City,
-			&authUser.Location.Country,
-			&authUser.Location.Timezone,
+			&authUser.ClientInfo.Region,
+			&authUser.ClientInfo.City,
+			&authUser.ClientInfo.Country,
+			&authUser.ClientInfo.Timezone,
 			&authUser.EmailVerifiedAt,
 			&authUser.CreatedAt,
 			&authUser.UpdatedAt)
@@ -301,13 +318,13 @@ func (pgdb *PostgresUserDB) Users(ctx context.Context, page *sysdb.RecordPage) (
 	// run separate ones to add groups etc.
 	for _, authUser := range authUsers {
 
-		err = pgdb.addGroupsToUser(ctx, tx, authUser)
+		err = pgdb.AddGroupsToUser(ctx, tx, authUser)
 
 		if err != nil {
 			return nil, err
 		}
 
-		err = pgdb.addAuthProvidersToUser(ctx, tx, authUser)
+		err = pgdb.AddAuthProvidersToUser(ctx, tx, authUser)
 
 		if err != nil {
 			return nil, err
@@ -389,11 +406,11 @@ func (pgdb *PostgresUserDB) findUser(ctx context.Context,
 	sql string,
 	sqlParams pgx.NamedArgs) (*users.User, error) {
 
-	authUser := users.User{Location: &webloc.Location{}}
+	authUser := users.User{ClientInfo: &webclient.ClientInfo{}}
 
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
-	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 
 		row := tx.QueryRow(ctx, sql, sqlParams)
 
@@ -403,10 +420,10 @@ func (pgdb *PostgresUserDB) findUser(ctx context.Context,
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
 			&authUser.HashedPassword,
-			&authUser.Location.Region,
-			&authUser.Location.City,
-			&authUser.Location.Country,
-			&authUser.Location.Timezone,
+			&authUser.ClientInfo.Region,
+			&authUser.ClientInfo.City,
+			&authUser.ClientInfo.Country,
+			&authUser.ClientInfo.Timezone,
 			&authUser.EmailVerifiedAt,
 			&authUser.CreatedAt,
 			&authUser.UpdatedAt)
@@ -433,18 +450,24 @@ func (pgdb *PostgresUserDB) addToUser(ctx context.Context,
 	tx pgx.Tx,
 	authUser *users.User) error {
 
-	err := pgdb.addGroupsToUser(ctx, tx, authUser)
+	err := pgdb.AddGroupsToUser(ctx, tx, authUser)
 	if err != nil {
 		log.Error().Msgf("error adding roles to user %s %v", authUser.ID, err)
 		return err
 	}
 
-	err = pgdb.addAuthProvidersToUser(ctx, tx, authUser)
+	err = pgdb.AddClientInfoToUser(ctx, tx, authUser)
+	if err != nil {
+		log.Error().Msgf("error adding client info to user %s %v", authUser.ID, err)
+		return err
+	}
+
+	err = pgdb.AddAuthProvidersToUser(ctx, tx, authUser)
 	if err != nil {
 		return err
 	}
 
-	// err = pgdb.addApiKeysToUser(ctx, tx, authUser)
+	// err = pgdb.AddApiKeysToUser(ctx, tx, authUser)
 	// if err != nil {
 	// 	return err
 	// }
@@ -468,11 +491,11 @@ func (pgdb *PostgresUserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID)
 	return pgdb.FindUserById(ctx, userId)
 }
 
-func (pgdb *PostgresUserDB) addGroupsToUser(ctx context.Context,
+func (pgdb *PostgresUserDB) AddGroupsToUser(ctx context.Context,
 	tx pgx.Tx,
 	authUser *users.User) error {
 
-	groups, err := pgdb.userGroups(ctx, tx, authUser.ID)
+	groups, err := pgdb.UserGroups(ctx, tx, authUser.ID)
 
 	if err != nil {
 		return err
@@ -487,7 +510,7 @@ func (pgdb *PostgresUserDB) addGroupsToUser(ctx context.Context,
 	return nil
 }
 
-func (pgdb *PostgresUserDB) addAuthProvidersToUser(ctx context.Context, tx pgx.Tx, user *users.User) error {
+func (pgdb *PostgresUserDB) AddAuthProvidersToUser(ctx context.Context, tx pgx.Tx, user *users.User) error {
 
 	rows, err := tx.Query(ctx, UserAuthProvidersSql, pgx.NamedArgs{"id": user.ID})
 
@@ -520,7 +543,7 @@ func (pgdb *PostgresUserDB) addAuthProvidersToUser(ctx context.Context, tx pgx.T
 	return nil
 }
 
-func (pgdb *PostgresUserDB) addApiKeysToUser(ctx context.Context, tx pgx.Tx, user *users.User) error {
+func (pgdb *PostgresUserDB) AddApiKeysToUser(ctx context.Context, tx pgx.Tx, user *users.User) error {
 
 	rows, err := tx.Query(ctx, UserApiKeysSql, pgx.NamedArgs{"id": user.ID})
 
@@ -550,7 +573,7 @@ func (pgdb *PostgresUserDB) addApiKeysToUser(ctx context.Context, tx pgx.Tx, use
 
 // Get the groups for a specific user by their user ID.
 // This includes the roles and permissions associated with each group.
-func (pgdb *PostgresUserDB) userGroups(ctx context.Context,
+func (pgdb *PostgresUserDB) UserGroups(ctx context.Context,
 	tx pgx.Tx,
 	userID uuid.UUID) ([]*users.RBACGroup, error) {
 
@@ -620,6 +643,46 @@ func (pgdb *PostgresUserDB) userGroups(ctx context.Context,
 	}
 
 	return groups, nil
+}
+
+func (pgdb *PostgresUserDB) LastLogin(ctx context.Context, userID uuid.UUID) (*client.ClientInfo, error) {
+
+	var client client.ClientInfo
+
+	err := pgdb.Pool.QueryRow(ctx, LastLoginSql, pgx.NamedArgs{"id": userID}).Scan(
+		&client.ID,
+		&client.IP,
+		&client.UserAgent,
+		&client.Region,
+		&client.City,
+		&client.Country,
+		&client.Timezone,
+		&client.CreatedAt,
+		&client.UpdatedAt,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("last login not found: %v", err)
+	}
+
+	return &client, nil
+}
+
+func (pgdb *PostgresUserDB) AddClientInfoToUser(ctx context.Context,
+	tx pgx.Tx,
+	authUser *users.User) error {
+
+	clientInfo, err := pgdb.LastLogin(ctx, authUser.ID)
+
+	if err != nil {
+		return err
+	}
+
+	log.Debug().Msgf("adding last login to user %s", authUser.ID)
+
+	authUser.ClientInfo = clientInfo
+
+	return nil
 }
 
 func (pgdb *PostgresUserDB) Groups(ctx context.Context) ([]*users.RBACGroup, error) {
@@ -724,11 +787,11 @@ func (pgdb *PostgresUserDB) FindGroupById(ctx context.Context, id uuid.UUID) (*u
 	return &group, nil
 }
 
-func (pgdb *PostgresUserDB) FindGroupByName(ctx context.Context, name string) (*users.RBACGroup, error) {
+func (pgdb *PostgresUserDB) findGroupByName(ctx context.Context, tx pgx.Tx, name string) (*users.RBACGroup, error) {
 
 	var group users.RBACGroup
 
-	err := pgdb.Pool.QueryRow(ctx, FindGroupByNameSql, pgx.NamedArgs{"name": name}).Scan(&group.ID,
+	err := tx.QueryRow(ctx, FindGroupByNameSql, pgx.NamedArgs{"name": name}).Scan(&group.ID,
 		&group.Name,
 		&group.Description)
 
@@ -773,7 +836,10 @@ func (pgdb *PostgresUserDB) SetEmailIsVerified(ctx context.Context, user *users.
 // 	return username, err
 // }
 
-func (pgdb *PostgresUserDB) SetPassword(ctx context.Context, user *users.User, password string, adminMode bool) (string, error) {
+func (pgdb *PostgresUserDB) SetPassword(ctx context.Context,
+	user *users.User,
+	password string,
+	adminMode bool) (string, error) {
 	if !adminMode && user.IsLocked {
 		return "", users.NewAccountError("account is locked and cannot be edited")
 	}
@@ -870,6 +936,24 @@ func (pgdb *PostgresUserDB) SetPictureUrl(ctx context.Context,
 }
 
 func (pgdb *PostgresUserDB) SetUserGroups(ctx context.Context,
+
+	user *users.User,
+	groups []uuid.UUID,
+	adminMode bool) error {
+
+	txRun := sysdb.NewTxRun(pgdb.Pool)
+
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return pgdb.setUserGroupsTx(ctx, tx, user, groups, adminMode)
+	}); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (pgdb *PostgresUserDB) setUserGroupsTx(ctx context.Context,
+	tx pgx.Tx,
 	user *users.User,
 	groups []uuid.UUID,
 	adminMode bool) error {
@@ -878,7 +962,7 @@ func (pgdb *PostgresUserDB) SetUserGroups(ctx context.Context,
 	}
 
 	// remove existing roles,
-	_, err := pgdb.Pool.Exec(ctx, DeleteUserGroupsSql, pgx.NamedArgs{"id": user.ID})
+	_, err := tx.Exec(ctx, DeleteUserGroupsSql, pgx.NamedArgs{"id": user.ID})
 
 	if err != nil {
 		return err
@@ -891,7 +975,7 @@ func (pgdb *PostgresUserDB) SetUserGroups(ctx context.Context,
 			return err
 		}
 
-		err = pgdb.AddUserToGroup(ctx, user, g, adminMode)
+		err = pgdb.addUserToGroup(ctx, tx, user, g, adminMode)
 
 		if err != nil {
 			return users.NewAccountError(fmt.Sprintf("could not add user to group %s: %v", group, err))
@@ -901,7 +985,8 @@ func (pgdb *PostgresUserDB) SetUserGroups(ctx context.Context,
 	return nil
 }
 
-func (pgdb *PostgresUserDB) AddUserToGroup(ctx context.Context,
+func (pgdb *PostgresUserDB) addUserToGroup(ctx context.Context,
+	tx pgx.Tx,
 	user *users.User,
 	group *users.RBACGroup,
 	adminMode bool) error {
@@ -909,7 +994,7 @@ func (pgdb *PostgresUserDB) AddUserToGroup(ctx context.Context,
 		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
-	_, err := pgdb.Pool.Exec(ctx, InsertUserGroupSql, pgx.NamedArgs{"user_id": user.ID, "group_id": group.ID})
+	_, err := tx.Exec(ctx, InsertUserGroupSql, pgx.NamedArgs{"user_id": user.ID, "group_id": group.ID})
 
 	if err != nil {
 		return users.NewAccountError(fmt.Sprintf("could not add user to group: %v", err))
@@ -945,7 +1030,7 @@ func (pgdb *PostgresUserDB) CreateApiKeyForUser(ctx context.Context,
 
 func (pgdb *PostgresUserDB) CreateUserFromSignup(ctx context.Context,
 	user *users.UserBodyReq,
-	location *webloc.Location) (*users.User, error) {
+	location *webclient.ClientInfo) (*users.User, error) {
 
 	// The default username is email address unless a username is provided
 	// userName := email.Address
@@ -973,7 +1058,7 @@ func (pgdb *PostgresUserDB) CreateUserFromOAuth2(ctx context.Context,
 	name string,
 	pictureUrl string,
 	authProvider string,
-	location *webloc.Location) (*users.User, error) {
+	location *webclient.ClientInfo) (*users.User, error) {
 	//authUser, err := pgdb.FindUserByEmail(email)
 
 	//if err == nil {
@@ -1094,7 +1179,7 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 	emailIsVerified bool,
 	authProvider string,
 	adminMode bool,
-	location *webloc.Location) (*users.User, error) {
+	client *webclient.ClientInfo) (*users.User, error) {
 
 	err := users.CheckPassword(password)
 
@@ -1120,15 +1205,15 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 	// we can check if row was inserted or updated using the returned 'inserted' boolean
 	var inserted bool
 
-	authUser := users.User{Location: location.Copy()}
+	authUser := &users.User{ClientInfo: client.Copy()}
 
 	txRun := sysdb.NewTxRun(pgdb.Pool)
 
-	if err := txRun.RunTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 
-		log.Debug().Msgf("create user with timezone %s %s", email.String(), location.Timezone.String())
+		log.Debug().Msgf("create user with timezone %s %s", email.String(), client.Timezone.String())
 
-		err = pgdb.Pool.QueryRow(ctx,
+		err = tx.QueryRow(ctx,
 			InsertOrUpdateUserSql,
 			pgx.NamedArgs{
 				"email":             email,
@@ -1136,10 +1221,10 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 				"name":              name,
 				"picture_url":       pictureUrl,
 				"email_verified_at": emailVerifiedAt,
-				"region":            location.Region,
-				"city":              location.City,
-				"country":           location.Country,
-				"timezone":          location.Timezone,
+				"region":            client.Region,
+				"city":              client.City,
+				"country":           client.Country,
+				"timezone":          client.Timezone,
 			},
 		).Scan(
 			&authUser.ID,
@@ -1148,10 +1233,10 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 			&authUser.PictureUrl,
 			&authUser.IsLocked,
 			&authUser.HashedPassword,
-			&authUser.Location.Region,
-			&authUser.Location.City,
-			&authUser.Location.Country,
-			&authUser.Location.Timezone,
+			&authUser.ClientInfo.Region,
+			&authUser.ClientInfo.City,
+			&authUser.ClientInfo.Country,
+			&authUser.ClientInfo.Timezone,
 			&authUser.EmailVerifiedAt,
 			&authUser.CreatedAt,
 			&authUser.UpdatedAt,
@@ -1161,6 +1246,19 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 			log.Debug().Msgf("error making person %s %v", email, err)
 			return err
 		}
+
+		tx.Exec(ctx,
+			InsertLoginSql,
+			pgx.NamedArgs{
+				"user_id":    authUser.ID,
+				"client_ip":  client.IP,
+				"user_agent": client.UserAgent,
+				"region":     client.Region,
+				"city":       client.City,
+				"country":    client.Country,
+				"timezone":   client.Timezone,
+			},
+		)
 
 		// Call function again to get the user details
 		//authUser, err := pgdb.FindUserByEmail(ctx, email)
@@ -1173,21 +1271,21 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 		log.Debug().Msgf("created user %v who exists %v", authUser, !inserted)
 
 		if inserted {
-			group, err := pgdb.FindGroupByName(ctx, users.GroupLogin)
+			group, err := pgdb.findGroupByName(ctx, tx, users.GroupLogin)
 
 			if err != nil {
 				return err
 			}
 
 			// Give user standard role and ability to login
-			err = pgdb.AddUserToGroup(ctx, &authUser, group, true)
+			err = pgdb.addUserToGroup(ctx, tx, authUser, group, true)
 
 			if err != nil {
 				log.Debug().Msgf("error adding user to group %s %v", email, err)
 				return err
 			}
 
-			err = pgdb.CreateApiKeyForUser(ctx, &authUser, true)
+			err = pgdb.CreateApiKeyForUser(ctx, authUser, true)
 
 			if err != nil {
 				return err
@@ -1198,14 +1296,14 @@ func (pgdb *PostgresUserDB) CreateUser(ctx context.Context,
 		}
 
 		// add a users groups etc
-		return pgdb.addToUser(ctx, tx, &authUser)
+		return pgdb.addToUser(ctx, tx, authUser)
 
 	}); err != nil {
 		return nil, err
 	}
 
 	// Add groups and keys to user
-	return &authUser, nil
+	return authUser, nil
 }
 
 // func (pgdb *PostgresUserDB) updateUser(ctx context.Context,

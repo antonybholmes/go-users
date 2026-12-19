@@ -10,9 +10,8 @@ import (
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-users/token"
-	webloc "github.com/antonybholmes/go-web/location"
+	webclient "github.com/antonybholmes/go-web/client"
 	"github.com/antonybholmes/go-web/middleware"
-	webmiddleware "github.com/antonybholmes/go-web/middleware"
 	webquery "github.com/antonybholmes/go-web/query"
 
 	"github.com/gin-contrib/sessions"
@@ -35,7 +34,7 @@ type (
 		Claims      *token.AuthUserJwtClaims
 		Page        *sysdb.RecordPage
 		//Timezone    *time.Location
-		Location *webloc.Location
+		ClientInfo *webclient.ClientInfo
 
 		IDs []uuid.UUID
 		ID  uuid.UUID
@@ -152,19 +151,19 @@ func (v *Validator) CheckEmail() *Validator {
 // 	return v
 // }
 
-func (v *Validator) CheckLocation() *Validator {
+func (v *Validator) CheckClientInfo() *Validator {
 
 	if v.Err != nil {
 		return v
 	}
 
-	location, err := webmiddleware.GetLocation(v.c)
+	clientInfo, err := webclient.GetClientInfo(v.c)
 
 	if err != nil {
 		v.Err = err
 	}
 
-	v.Location = location
+	v.ClientInfo = clientInfo
 
 	return v
 }
