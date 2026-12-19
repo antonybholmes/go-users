@@ -28,7 +28,7 @@ type (
 	UserBodyReq struct {
 		Email      *webforms.EmailAddress `json:"email" binding:"lowercase,email"`
 		OTP        string                 `json:"otp"`
-		PictureUrl string                 `json:"pictureUrl" binding:"omitempty,http_url,max=2048"`
+		PictureUrl *web.CustomURL         `json:"pictureUrl" binding:"omitempty,http_url,max=2048"`
 		Password   string                 `json:"password" binding:"omitempty,min=16,printascii"`
 		Timezone   string                 `json:"timezone" binding:"omitempty,timezone,max=128"`
 		web.RedirectUrlReq

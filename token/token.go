@@ -9,10 +9,10 @@ import (
 
 	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
 	webforms "github.com/antonybholmes/go-web/forms"
 	"github.com/antonybholmes/go-web/middleware"
-
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -53,9 +53,9 @@ type (
 	}
 
 	SupabaseUserMetadata struct {
-		DisplayName string `json:"display_name"`
-		FullName    string `json:"full_name"`
-		AvatarUrl   string `json:"avatar_url"`
+		DisplayName string         `json:"display_name"`
+		FullName    string         `json:"full_name"`
+		AvatarUrl   *web.CustomURL `json:"avatar_url"`
 	}
 
 	SupabaseTokenClaims struct {

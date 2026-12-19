@@ -12,6 +12,7 @@ import (
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/antonybholmes/go-sys/log"
 
+	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -23,9 +24,9 @@ type (
 		jwt.RegisteredClaims
 
 		//Sub   string `json:"sub"`
-		Email   string `json:"email,omitempty"`
-		Name    string `json:"name,omitempty"`
-		Picture string `json:"picture,omitempty"`
+		Email   string         `json:"email,omitempty"`
+		Name    string         `json:"name,omitempty"`
+		Picture *web.CustomURL `json:"picture,omitempty"`
 	}
 
 	OIDCVerifier struct {
@@ -157,10 +158,11 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid name claim: %v", err))
 	}
 
-	picture, ok := claims["picture"].(string)
+	picture, _ := claims["picture"].(string)
 
-	if !ok {
-		picture = ""
+	pictureURL, err := web.NewCustomURL(picture)
+	if err != nil {
+		pictureURL = nil
 	}
 
 	oidcClaims := &OIDCClaims{
@@ -171,7 +173,7 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 		NotBefore: notBefore,
 		Email:     email,
 		Name:      name,
-		Picture:   picture,
+		Picture:   pictureURL,
 	}
 
 	return v.verifyClaims(oidcClaims)

@@ -19,7 +19,6 @@ type (
 )
 
 func GetUser(c *gin.Context) (*users.User, error) {
-
 	v, exists := c.Get("user")
 
 	if !exists {

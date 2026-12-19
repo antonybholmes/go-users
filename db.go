@@ -11,6 +11,7 @@ import (
 	"github.com/antonybholmes/go-sys/log"
 
 	"github.com/antonybholmes/go-users/client"
+	"github.com/antonybholmes/go-web"
 	webforms "github.com/antonybholmes/go-web/forms"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -931,7 +932,7 @@ func (pgdb *UserDB) SetEmailAddress(ctx context.Context,
 
 func (pgdb *UserDB) SetPictureUrl(ctx context.Context,
 	user *User,
-	pictureUrl string,
+	pictureUrl *web.CustomURL,
 	adminMode bool) error {
 
 	if !adminMode && user.IsLocked {
@@ -1069,7 +1070,7 @@ func (pgdb *UserDB) CreateUserFromSignup(ctx context.Context,
 func (pgdb *UserDB) CreateUserFromOAuth2(ctx context.Context,
 	email *webforms.EmailAddress,
 	name string,
-	pictureUrl string,
+	pictureUrl *web.CustomURL,
 	authProvider string,
 	location *client.ClientInfo) (*User, error) {
 	//authUser, err := pgdb.FindUserByEmail(email)
@@ -1188,7 +1189,7 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 	email *webforms.EmailAddress,
 	password string,
 	name string,
-	pictureUrl string,
+	pictureUrl *web.CustomURL,
 	emailIsVerified bool,
 	authProvider string,
 	adminMode bool,

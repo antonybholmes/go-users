@@ -11,6 +11,7 @@ import (
 	"github.com/antonybholmes/go-sys"
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users/client"
+	"github.com/antonybholmes/go-web"
 	webforms "github.com/antonybholmes/go-web/forms"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -34,7 +35,7 @@ type (
 		EmailVerifiedAt *time.Time             `json:"-"`
 		Email           *webforms.EmailAddress `json:"email,omitempty"`
 		ClientInfo      *client.ClientInfo     `json:"client,omitempty"`
-		PictureUrl      string                 `json:"pictureUrl,omitempty"`
+		PictureUrl      *web.CustomURL         `json:"pictureUrl,omitempty"`
 		HashedPassword  string                 `json:"-"`
 		sysdb.UUIDEntity
 		Groups        []*RBACGroup    `json:"groups,omitempty"`
