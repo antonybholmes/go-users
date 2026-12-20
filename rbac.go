@@ -110,7 +110,7 @@ func userHasPermission(user *User, f func(permission string) bool) bool {
 	return false
 }
 
-func UserHasSuperPermission(user *User) bool {
+func UserIsSuper(user *User) bool {
 	return userHasPermission(user, func(permission string) bool {
 		return permission == AdminPermission
 	})

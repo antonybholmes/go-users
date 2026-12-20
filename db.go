@@ -106,6 +106,17 @@ const (
 		WHERE u.id = @id::uuid
 		ORDER BY g.name, r.name, p.name`
 
+	UserPermissionsSql = `SELECT DISTINCT
+			p.id as permission_id,
+			p.name as permission
+		FROM users u
+		JOIN rbac.user_groups ug ON u.id = ug.user_id
+		JOIN rbac.group_roles gr ON ug.group_id = gr.group_id
+		JOIN rbac.role_permissions rp ON gr.role_id = rp.role_id
+		JOIN rbac.permissions p ON rp.permission_id = p.id
+		WHERE u.id = @id::uuid
+		ORDER BY p.name`
+
 	GroupsSql = `SELECT DISTINCT
 			g.id as group_id,
 			g.name as group,
@@ -280,20 +291,11 @@ func (pgdb *UserDB) Db() *pgxpool.Pool {
 	return pgdb.Pool
 }
 
-func (pgdb *UserDB) NumUsers(ctx context.Context) (int, error) {
-	var n int
-
-	if err := pgdb.Pool.QueryRow(ctx, CountUsersSql).Scan(&n); err != nil {
-		return 0, err
-	}
-
-	return n, nil
-}
-
-func (pgdb *UserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*UserSearchResults, error) {
+// AdminUserList retrieves a paginated list of all users for admin purposes.
+func (pgdb *UserDB) AdminUserList(ctx context.Context, page *sysdb.RecordPage) (*UserSearchResults, error) {
 
 	var n int
-	authUsers := make([]*User, 0, page.PageSize)
+	users := make([]*User, 0, page.PageSize)
 
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
@@ -314,9 +316,9 @@ func (pgdb *UserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*UserSea
 
 		for rows.Next() {
 			// need to initialize slices here to avoid nil
-			authUser := &User{}
+			user := &User{}
 
-			if err := scanUser(rows, authUser); err != nil {
+			if err := scanUser(rows, user); err != nil {
 				log.Debug().Msgf("users err %s", err)
 				return err
 			}
@@ -334,14 +336,14 @@ func (pgdb *UserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*UserSea
 			// 	return err
 			// }
 
-			authUsers = append(authUsers, authUser)
+			users = append(users, user)
 		}
 
 		// Move this to separate loop because tx doesn't like multiple
 		// nested queries, so we complete the rows query above, then
 		// run separate ones to add groups etc.
-		for _, authUser := range authUsers {
-			if err = pgdb.addToUserTx(ctx, tx, false, authUser); err != nil {
+		for _, user := range users {
+			if err = pgdb.addToUserTx(ctx, tx, true, user); err != nil {
 				return err
 			}
 		}
@@ -353,7 +355,7 @@ func (pgdb *UserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*UserSea
 
 	stats := sysdb.NewRecordStats(n, page.PageSize)
 
-	results := NewUserSearchResults(authUsers, stats)
+	results := NewUserSearchResults(users, stats)
 
 	return results, nil
 }
@@ -369,7 +371,7 @@ func (pgdb *UserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 
-		if UserHasSuperPermission(user) {
+		if UserIsSuper(user) {
 			return NewAccountError("cannot delete admin account")
 		}
 
@@ -379,7 +381,8 @@ func (pgdb *UserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
-func (pgdb *UserDB) FindUserByEmail(ctx context.Context, email *webforms.EmailAddress) (*User, error) {
+func (pgdb *UserDB) FindUserByEmail(ctx context.Context,
+	email *webforms.EmailAddress) (*User, error) {
 	if email == nil || email.Address == "" {
 		return nil, NewAccountError("email is empty")
 	}
@@ -487,7 +490,8 @@ func (pgdb *UserDB) findUserTx(ctx context.Context,
 		return err
 	}
 
-	if err := pgdb.addToUserTx(ctx, tx, true, user); err != nil {
+	// a single user doesnt need admin-level info, so we pass false for the admin flag.
+	if err := pgdb.addToUserTx(ctx, tx, false, user); err != nil {
 		return err
 	}
 
@@ -501,19 +505,21 @@ func (pgdb *UserDB) findUserTx(ctx context.Context,
 // admins probably want all the info, regular users do not.
 func (pgdb *UserDB) addToUserTx(ctx context.Context,
 	tx pgx.Tx,
-	omitIds bool,
-	authUser *User) error {
+	admin bool,
+	user *User) error {
 
-	if err := pgdb.addPermissionsToUserTx(ctx, tx, omitIds, authUser); err != nil {
+	if err := pgdb.addGroupsToUserTx(ctx, tx, user); err != nil {
 		return err
 	}
 
-	if err := pgdb.addClientInfoToUserTx(ctx, tx, authUser); err != nil {
-		return err
-	}
+	if admin {
+		if err := pgdb.addClientInfoToUserTx(ctx, tx, user); err != nil {
+			return err
+		}
 
-	if err := pgdb.addAuthProvidersToUserTx(ctx, tx, authUser); err != nil {
-		return err
+		if err := pgdb.addAuthProvidersToUserTx(ctx, tx, user); err != nil {
+			return err
+		}
 	}
 
 	// err = pgdb.AddApiKeysToUser(ctx, tx, authUser)
@@ -581,43 +587,54 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, use
 // 	return nil
 // }
 
-// func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
-// 	tx pgx.Tx,
-// 	omitIds bool,
-// 	user *User) error {
-
-// 	log.Debug().Msgf("getting user groups for %s", user.ID)
-
-// 	err := pgdb.rbacTx(ctx,
-// 		tx,
-// 		UserGroupsSql,
-// 		pgx.NamedArgs{"id": user.ID},
-// 		omitIds,
-// 		user.Groups,
-// 		nil,
-// 		nil)
-// 	return err
-// }
-
-// Get the groups for a specific user by their user ID.
-// This includes the roles and permissions associated with each group.
-func (pgdb *UserDB) addPermissionsToUserTx(ctx context.Context,
+func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 	tx pgx.Tx,
-	omitIds bool,
-	user *User) error {
 
-	log.Debug().Msgf("getting user groups for %s", user.ID)
+	user *User) error {
 
 	err := pgdb.rbacTx(ctx,
 		tx,
 		UserGroupsSql,
 		pgx.NamedArgs{"id": user.ID},
-		omitIds,
-		nil,
-		nil,
+		user.Groups,
+		user.Roles,
 		user.Permissions)
 	return err
 }
+
+// Get the groups for a specific user by their user ID.
+// This includes the roles and permissions associated with each group.
+// func (pgdb *UserDB) addPermissionsToUserTx(ctx context.Context,
+// 	tx pgx.Tx,
+// 	omitIds bool,
+// 	user *User) error {
+
+// 	rows, err := tx.Query(ctx, UserPermissionsSql, pgx.NamedArgs{"id": user.ID})
+
+// 	if err != nil {
+// 		return fmt.Errorf("user roles not found")
+// 	}
+
+// 	defer rows.Close()
+
+// 	var permissionID uuid.UUID
+
+// 	for rows.Next() {
+// 		permission := &RBACPermission{}
+
+// 		if err := rows.Scan(&permissionID, &permission.Name); err != nil {
+// 			return fmt.Errorf("user roles not found: %v", err)
+// 		}
+
+// 		if !omitIds {
+// 			permission.ID = permissionID
+// 		}
+
+// 		user.Permissions = append(user.Permissions, permission)
+// 	}
+
+// 	return nil
+// }
 
 func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 	tx pgx.Tx,
@@ -654,7 +671,7 @@ func (pgdb *UserDB) Rbac(ctx context.Context) ([]*RBACGroup, []*RBACRole, []*RBA
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		err = pgdb.rbacTx(ctx, tx, GroupsSql, nil, false, groups, roles, permissions)
+		err = pgdb.rbacTx(ctx, tx, GroupsSql, pgx.NamedArgs{}, groups, roles, permissions)
 		return err
 	}); err != nil {
 		return nil, nil, nil, err
@@ -667,7 +684,6 @@ func (pgdb *UserDB) rbacTx(ctx context.Context,
 	tx pgx.Tx,
 	sql string,
 	params pgx.NamedArgs,
-	omitIds bool,
 	groups []*RBACGroup,
 	roles []*RBACRole,
 	permissions []*RBACPermission) (err error) {
@@ -703,34 +719,28 @@ func (pgdb *UserDB) rbacTx(ctx context.Context,
 		}
 
 		if _, ok := groupMap[groupID]; !ok {
-			group := &RBACGroup{Name: group, Roles: make([]*RBACRole, 0, 10)}
-			if !omitIds {
-				group.ID = groupID
-			}
+			group := &RBACGroup{ID: groupID, Name: group} //, Roles: make([]*RBACRole, 0, 10)}
 			groupMap[groupID] = group
 			groups = append(groups, group)
 		}
 
 		if _, ok := roleMap[roleID]; !ok {
-			role := &RBACRole{Name: role, Permissions: make([]*RBACPermission, 0, 10)}
-			if !omitIds {
-				role.ID = roleID
-			}
+			role := &RBACRole{ID: roleID, Name: role} //Permissions: make([]*RBACPermission, 0, 10)}
 			roleMap[roleID] = role
 			roles = append(roles, role)
 		}
 
 		if _, ok := permissionMap[permissionID]; !ok {
-			permission := &RBACPermission{Name: permission}
-			if !omitIds {
-				permission.ID = permissionID
-			}
+			permission := &RBACPermission{ID: permissionID, Name: permission}
 			permissionMap[permissionID] = permission
 			permissions = append(permissions, permission)
 		}
 
-		groupMap[groupID].Roles = append(groupMap[groupID].Roles, roleMap[roleID])
-		roleMap[roleID].Permissions = append(roleMap[roleID].Permissions, permissionMap[permissionID])
+		// We could nest roles within groups and permissions within roles here if needed
+		// but it seems better to keep them flat
+
+		//groupMap[groupID].Roles = append(groupMap[groupID].Roles, roleMap[roleID])
+		//roleMap[roleID].Permissions = append(roleMap[roleID].Permissions, permissionMap[permissionID])
 	}
 
 	return nil
