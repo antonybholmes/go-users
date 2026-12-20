@@ -1,7 +1,9 @@
 package users
 
 import (
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/antonybholmes/go-sys/collections"
 	sysdb "github.com/antonybholmes/go-sys/db"
@@ -47,8 +49,6 @@ type (
 )
 
 const (
-	RolePermissionSep = "::"
-	ResourceActionSep = ":"
 
 	//RoleSuper = "root::*:*"
 	//RoleAdmin = "admin::*:*"
@@ -69,13 +69,39 @@ const (
 // The function f should return true if the permission matches the desired criteria. It will return true
 // if any permission satisfies the function.
 func userHasPermission(user *User, f func(permission string) bool) bool {
+	if user == nil {
+		return false
+	}
 
-	for _, g := range user.Groups {
-		for _, r := range g.Roles {
+	// If user has direct permissions, check them first.
+	if len(user.Permissions) != 0 {
+		for _, p := range user.Permissions {
+			if f(p.Name) {
+				return true
+			}
+		}
+	}
+
+	// Next, check the user's roles for the permission.
+	if len(user.Roles) != 0 {
+		for _, r := range user.Roles {
 			for _, p := range r.Permissions {
-				// of the form resource:action
 				if f(p.Name) {
 					return true
+				}
+			}
+		}
+	}
+
+	// Finally, check the user's groups for the permission.
+	if len(user.Groups) != 0 {
+		for _, g := range user.Groups {
+			for _, r := range g.Roles {
+				for _, p := range r.Permissions {
+					// of the form resource:action
+					if f(p.Name) {
+						return true
+					}
 				}
 			}
 		}
@@ -131,26 +157,43 @@ func UserHasWebLoginPermission(user *User) bool {
 // 	return roles //.Keys()
 // }
 
-func FlattenRole(role *RBACRole) []string {
-	ret := make([]string, 0, len(role.Permissions))
+func FlattenRole(role *RBACRole) string {
+	items := make([]string, 0, len(role.Permissions))
+
+	resourceMap := make(map[string][]string)
 
 	for _, p := range role.Permissions {
-		ret = append(ret, role.Name+"::"+p.Name)
+		resource, action, _ := strings.Cut(p.Name, ":")
+
+		resourceMap[resource] = append(resourceMap[resource], action)
 	}
 
-	return ret
+	// need keys sorted for consistent output
+	// sorted keys
+	for _, resource := range slices.Sorted(maps.Keys(resourceMap)) {
+		actions := resourceMap[resource]
+		slices.Sort(actions)
+		items = append(items, resource+":"+strings.Join(actions, ","))
+	}
+
+	// sort
+	slices.Sort(items)
+
+	return role.Name + "::" + strings.Join(items, ",")
 }
 
 // FlattenRoles converts a slice of RolePermissions to a flat slice of strings
 // in the format "role:permission"
-func FlattenRoles(roles []*RBACRole) []string {
+func FlattenRoles(roles []*RBACRole) string {
 	ret := make([]string, 0, len(roles)*2)
 
 	for _, rp := range roles {
-		ret = append(ret, FlattenRole(rp)...)
+		ret = append(ret, FlattenRole(rp))
 	}
 
-	return ret
+	slices.Sort(ret)
+
+	return strings.Join(ret, ",")
 }
 
 // func FormatPermission(permission string) string {
@@ -173,21 +216,47 @@ func RolesToPermissions(roles []*RBACRole) []string {
 // Returns the unique permissions for a given user object as a sorted slice of strings.
 // This function is not database related and only inspects the user's in-memory group and role data.
 func UserPermissions(user *User) []string {
-	if user == nil || user.Groups == nil || len(user.Groups) == 0 {
+	if user == nil {
 		return nil
 	}
 
-	permissions := collections.NewSet[string]()
+	if len(user.Permissions) != 0 {
+		permissions := collections.NewSet[string]()
 
-	for _, g := range user.Groups {
-		for _, r := range g.Roles {
+		for _, p := range user.Permissions {
+			permissions.Add(p.Name)
+		}
+
+		return collections.SortedKeys(permissions)
+	}
+
+	if len(user.Roles) != 0 {
+		permissions := collections.NewSet[string]()
+
+		for _, r := range user.Roles {
 			for _, p := range r.Permissions {
 				permissions.Add(p.Name)
 			}
 		}
+
+		return collections.SortedKeys(permissions)
 	}
 
-	return collections.SortedKeys(permissions)
+	if len(user.Groups) != 0 {
+		permissions := collections.NewSet[string]()
+
+		for _, g := range user.Groups {
+			for _, r := range g.Roles {
+				for _, p := range r.Permissions {
+					permissions.Add(p.Name)
+				}
+			}
+		}
+
+		return collections.SortedKeys(permissions)
+	}
+
+	return nil
 }
 
 // HasAdminPermission checks if the given permissions slice contains the admin permission.

@@ -504,7 +504,7 @@ func (pgdb *UserDB) addToUserTx(ctx context.Context,
 	omitIds bool,
 	authUser *User) error {
 
-	if err := pgdb.addGroupsToUserTx(ctx, tx, omitIds, authUser); err != nil {
+	if err := pgdb.addPermissionsToUserTx(ctx, tx, omitIds, authUser); err != nil {
 		return err
 	}
 
@@ -581,9 +581,27 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, use
 // 	return nil
 // }
 
+// func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
+// 	tx pgx.Tx,
+// 	omitIds bool,
+// 	user *User) error {
+
+// 	log.Debug().Msgf("getting user groups for %s", user.ID)
+
+// 	err := pgdb.rbacTx(ctx,
+// 		tx,
+// 		UserGroupsSql,
+// 		pgx.NamedArgs{"id": user.ID},
+// 		omitIds,
+// 		user.Groups,
+// 		nil,
+// 		nil)
+// 	return err
+// }
+
 // Get the groups for a specific user by their user ID.
 // This includes the roles and permissions associated with each group.
-func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
+func (pgdb *UserDB) addPermissionsToUserTx(ctx context.Context,
 	tx pgx.Tx,
 	omitIds bool,
 	user *User) error {
@@ -595,9 +613,9 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 		UserGroupsSql,
 		pgx.NamedArgs{"id": user.ID},
 		omitIds,
-		user.Groups,
 		nil,
-		nil)
+		nil,
+		user.Permissions)
 	return err
 }
 
