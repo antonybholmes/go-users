@@ -53,16 +53,15 @@ type (
 	}
 
 	SupabaseUserMetadata struct {
+		AvatarUrl   *web.CustomURL `json:"avatar_url"`
 		DisplayName string         `json:"display_name"`
 		FullName    string         `json:"full_name"`
-		AvatarUrl   *web.CustomURL `json:"avatar_url"`
 	}
 
 	SupabaseTokenClaims struct {
-		jwt.RegisteredClaims
-		//Name  string `json:"name"`
-		Email        string               `json:"email"`
 		UserMetadata SupabaseUserMetadata `json:"user_metadata"`
+		jwt.RegisteredClaims
+		Email string `json:"email"`
 	}
 
 	TokenSigner interface {
