@@ -539,7 +539,7 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, use
 
 	defer rows.Close()
 
-	user.AuthProviders = make([]*AuthProvider, 0, 10)
+	user.Providers = make([]*AuthProvider, 0, 10)
 
 	for rows.Next() {
 		var provider AuthProvider
@@ -551,10 +551,10 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, use
 			return fmt.Errorf("user roles not found: %v", err)
 		}
 
-		user.AuthProviders = append(user.AuthProviders, &provider)
+		user.Providers = append(user.Providers, &provider)
 	}
 
-	log.Debug().Msgf("added auth providers to user %s, count %d", user.ID, len(user.AuthProviders))
+	log.Debug().Msgf("added auth providers to user %s, count %d", user.ID, len(user.Providers))
 
 	return nil
 }
@@ -1254,6 +1254,8 @@ func NewUserSearchResults(users []*User, stats *sysdb.RecordStats) *UserSearchRe
 	}
 }
 
+// scanUser scans a single row into a User struct.
+// Row can either be from QueryRow or Query, as long as it implements Scan.
 func scanUser(row RowScan, user *User) error {
 	return row.Scan(
 		&user.ID,

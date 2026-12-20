@@ -36,7 +36,7 @@ type (
 		Url                string                 `json:"url,omitempty"`
 		Type               string                 `json:"typ"`
 		Scope              []string               `json:"sco,omitempty"`
-		Permissions        []string               `json:"per,omitempty"`
+		Permissions        []web.Permission       `json:"per,omitempty"`
 		PermissionsVersion int                    `json:"pev,omitempty"`
 	}
 
@@ -210,7 +210,7 @@ func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 	userId uuid.UUID,
 	email *webforms.EmailAddress,
 	audience jwt.ClaimStrings,
-	permissions []string) (string, error) {
+	permissions []web.Permission) (string, error) {
 
 	claims := AuthUserJWTClaims{
 		Email:            email,
