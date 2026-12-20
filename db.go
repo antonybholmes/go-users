@@ -72,12 +72,12 @@ const (
 	// 	WHERE user_id = @id::uuid
 	// 	ORDER BY name, key`
 
-	RolesSql = `SELECT 
-			id,
-			name,
-			description
-		FROM roles 
-		ORDER BY rbac.roles.name`
+	// RolesSql = `SELECT
+	// 		id,
+	// 		name,
+	// 		description
+	// 	FROM roles
+	// 	ORDER BY rbac.roles.name`
 
 	UserGroupsSql = `SELECT DISTINCT
 			g.id as group_id,
@@ -94,6 +94,20 @@ const (
 		JOIN rbac.roles r ON rp.role_id = r.id
 		JOIN rbac.permissions p ON rp.permission_id = p.id
 		WHERE u.id = @id::uuid
+		ORDER BY g.name, r.name, p.name`
+
+	GroupsSql = `SELECT DISTINCT
+			g.id as group_id,
+			g.name as group,
+			r.id as role_id,
+			r.name as role,
+			p.id as permission_id,
+			p.name as permission
+		FROM rbac.groups g
+		JOIN rbac.group_roles gr ON g.id = gr.group_id
+		JOIN rbac.role_permissions rp ON gr.role_id = rp.role_id
+		JOIN rbac.roles r ON rp.role_id = r.id
+		JOIN rbac.permissions p ON rp.permission_id = p.id
 		ORDER BY g.name, r.name, p.name`
 
 	// We use null checks on the location fields to avoid overwriting existing values with empty strings
@@ -200,12 +214,12 @@ const (
 		FROM rbac.roles
 		WHERE rbac.roles.name = @name`
 
-	GroupsSql = `SELECT 
-			rbac.groups.id, 
-			rbac.groups.name,
-			rbac.groups.description
-		FROM rbac.groups
-		ORDER BY rbac.groups.name`
+	// GroupsSql = `SELECT
+	// 		rbac.groups.id,
+	// 		rbac.groups.name,
+	// 		rbac.groups.description
+	// 	FROM rbac.groups
+	// 	ORDER BY rbac.groups.name`
 
 	FindGroupByIDSql = `SELECT 
 			rbac.groups.id,
@@ -570,73 +584,20 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 	omitIds bool,
 	user *User) error {
 
+	roles := make([]*RBACRole, 0, 10)
+	permissions := make([]*RBACPermission, 0, 10)
+
 	log.Debug().Msgf("getting user groups for %s", user.ID)
 
-	rows, err := tx.Query(ctx, UserGroupsSql, pgx.NamedArgs{"id": user.ID})
-	if err != nil {
-		return fmt.Errorf("user roles not found")
-	}
-
-	defer rows.Close()
-
-	user.Groups = make([]*RBACGroup, 0, 10)
-
-	var currentGroup *RBACGroup = nil
-	var currentRole *RBACRole = nil
-	var currentPermission *RBACPermission = nil
-
-	var groupID uuid.UUID
-	var group string
-	var roleID uuid.UUID
-	var role string
-	var permissionID uuid.UUID
-	var permission string
-
-	for rows.Next() {
-		if err := rows.Scan(
-			&groupID,
-			&group,
-			&roleID,
-			&role,
-			&permissionID,
-			&permission); err != nil {
-			return fmt.Errorf("user roles not found: %v", err)
-		}
-
-		if currentGroup == nil || currentGroup.ID != groupID {
-			currentGroup = &RBACGroup{}
-			if !omitIds {
-				currentGroup.ID = groupID
-			}
-
-			currentGroup.Name = group
-			currentGroup.Roles = make([]*RBACRole, 0, 10)
-			user.Groups = append(user.Groups, currentGroup)
-		}
-
-		if currentRole == nil || currentRole.ID != roleID {
-			currentRole = &RBACRole{}
-			if !omitIds {
-				currentRole.ID = roleID
-			}
-
-			currentRole.Name = role
-			currentRole.Permissions = make([]*RBACPermission, 0, 10)
-
-			currentGroup.Roles = append(currentGroup.Roles, currentRole)
-		}
-
-		currentPermission = &RBACPermission{}
-		if !omitIds {
-			currentPermission.ID = permissionID
-		}
-
-		currentPermission.Name = permission
-
-		currentRole.Permissions = append(currentRole.Permissions, currentPermission)
-	}
-
-	return nil
+	err := pgdb.rbacTx(ctx,
+		tx,
+		UserGroupsSql,
+		pgx.NamedArgs{"id": user.ID},
+		omitIds,
+		user.Groups,
+		roles,
+		permissions)
+	return err
 }
 
 func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
@@ -645,7 +606,9 @@ func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 
 	user.ClientInfo = &client.ClientInfo{}
 
-	if err := tx.QueryRow(ctx, LastLoginSql, pgx.NamedArgs{"id": user.ID}).Scan(
+	if err := tx.QueryRow(ctx,
+		LastLoginSql,
+		pgx.NamedArgs{"id": user.ID}).Scan(
 		&user.ClientInfo.ID,
 		&user.ClientInfo.ClientIP,
 		&user.ClientInfo.UserAgent,
@@ -662,61 +625,125 @@ func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 	return nil
 }
 
-func (pgdb *UserDB) Groups(ctx context.Context) ([]*RBACGroup, error) {
+func (pgdb *UserDB) Rbac(ctx context.Context) ([]*RBACGroup, []*RBACRole, []*RBACPermission, error) {
 
-	rows, err := pgdb.Pool.Query(ctx, GroupsSql)
+	groups := make([]*RBACGroup, 0, 10)
+	roles := make([]*RBACRole, 0, 10)
+	permissions := make([]*RBACPermission, 0, 10)
+
+	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
+
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		err = pgdb.rbacTx(ctx, tx, GroupsSql, nil, false, groups, roles, permissions)
+		return err
+	}); err != nil {
+		return nil, nil, nil, err
+	}
+
+	return groups, roles, permissions, nil
+}
+
+func (pgdb *UserDB) rbacTx(ctx context.Context,
+	tx pgx.Tx,
+	sql string,
+	params pgx.NamedArgs,
+	omitIds bool,
+	groups []*RBACGroup,
+	roles []*RBACRole,
+	permissions []*RBACPermission) (err error) {
+
+	rows, err := tx.Query(ctx, sql, params)
 
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("user roles not found")
 	}
 
 	defer rows.Close()
 
-	var groups []*RBACGroup
+	var groupID uuid.UUID
+	var group string
+	var roleID uuid.UUID
+	var role string
+	var permissionID uuid.UUID
+	var permission string
+
+	groupMap := make(map[uuid.UUID]*RBACGroup)
+	roleMap := make(map[uuid.UUID]*RBACRole)
+	permissionMap := make(map[uuid.UUID]*RBACPermission)
 
 	for rows.Next() {
-		var group RBACGroup
-		err := rows.Scan(&group.ID,
-			&group.Name,
-			&group.Description)
-
-		if err != nil {
-			return nil, err
-		}
-		groups = append(groups, &group)
-
-	}
-
-	return groups, nil
-}
-
-func (pgdb *UserDB) Roles(ctx context.Context) ([]*RBACRole, error) {
-
-	rows, err := pgdb.Pool.Query(ctx, RolesSql)
-
-	if err != nil {
-		return nil, err
-	}
-
-	defer rows.Close()
-
-	var roles []*RBACRole
-
-	for rows.Next() {
-		var role RBACRole
-		err := rows.Scan(&role.ID,
-			&role.Name,
-			&role.Description)
-
-		if err != nil {
-			return nil, err
+		if err := rows.Scan(
+			&groupID,
+			&group,
+			&roleID,
+			&role,
+			&permissionID,
+			&permission); err != nil {
+			return fmt.Errorf("user roles not found: %v", err)
 		}
 
-		roles = append(roles, &role)
+		if _, ok := groupMap[groupID]; !ok {
+			group := &RBACGroup{Name: group, Roles: make([]*RBACRole, 0, 10)}
+			if !omitIds {
+				group.ID = groupID
+			}
+			groupMap[groupID] = group
+			groups = append(groups, group)
+		}
+
+		if _, ok := roleMap[roleID]; !ok {
+			role := &RBACRole{Name: role, Permissions: make([]*RBACPermission, 0, 10)}
+			if !omitIds {
+				role.ID = roleID
+			}
+			roleMap[roleID] = role
+			roles = append(roles, role)
+		}
+
+		if _, ok := permissionMap[permissionID]; !ok {
+			permission := &RBACPermission{Name: permission}
+			if !omitIds {
+				permission.ID = permissionID
+			}
+			permissionMap[permissionID] = permission
+			permissions = append(permissions, permission)
+		}
+
+		groupMap[groupID].Roles = append(groupMap[groupID].Roles, roleMap[roleID])
+		roleMap[roleID].Permissions = append(roleMap[roleID].Permissions, permissionMap[permissionID])
 	}
 
-	return roles, nil
+	return nil
 }
+
+// func (pgdb *UserDB) Roles(ctx context.Context) ([]*RBACRole, error) {
+
+// 	rows, err := pgdb.Pool.Query(ctx, RolesSql)
+
+// 	if err != nil {
+// 		return nil, err
+// 	}
+
+// 	defer rows.Close()
+
+// 	var roles []*RBACRole
+
+// 	for rows.Next() {
+// 		var role RBACRole
+// 		err := rows.Scan(&role.ID,
+// 			&role.Name,
+// 			&role.Description)
+
+// 		if err != nil {
+// 			return nil, err
+// 		}
+
+// 		roles = append(roles, &role)
+// 	}
+
+// 	return roles, nil
+// }
 
 func (pgdb *UserDB) FindRoleByName(ctx context.Context, name string) (*RBACRole, error) {
 

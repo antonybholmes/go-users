@@ -39,6 +39,12 @@ type (
 		RBACEntity
 		Roles []*RBACRole `json:"roles"`
 	}
+
+	RBACResults struct {
+		Groups      []*RBACGroup      `json:"groups"`
+		Roles       []*RBACRole       `json:"roles"`
+		Permissions []*RBACPermission `json:"permissions"`
+	}
 )
 
 const (
