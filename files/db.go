@@ -68,11 +68,9 @@ func NewUserFileDBStore(pool *pgxpool.Pool) *UserFileDBStore {
 func (s *UserFileDBStore) GetFile(ctx context.Context, id uuid.UUID) (*UserFile, error) {
 	var file UserFile
 
-	row := s.Pool.QueryRow(ctx, GetFileByIdSql, pgx.NamedArgs{
-		"id": id,
-	})
-
-	if err := row.Scan(&file.ID,
+	if err := s.Pool.QueryRow(ctx,
+		GetFileByIdSql,
+		pgx.NamedArgs{"id": id}).Scan(&file.ID,
 		&file.User,
 		&file.Name,
 		&file.ContentType,
@@ -117,9 +115,7 @@ func InsertFileTx(ctx context.Context,
 		args["user_id"] = file.User.ID
 	}
 
-	_, err := tx.Exec(ctx, InsertFileSql, args)
-
-	if err != nil {
+	if _, err := tx.Exec(ctx, InsertFileSql, args); err != nil {
 		return fmt.Errorf("insert file: %w", err)
 	}
 

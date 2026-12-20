@@ -178,10 +178,16 @@ func InsertBucketTx(ctx context.Context,
 		"region":       bucket.Region,
 	}
 
-	row := tx.QueryRow(ctx, InsertBucketSql, args)
 	ret := UserS3Bucket{}
-	err := row.Scan(&ret.ID, &ret.Name, &ret.DisplayName, &ret.Region, &ret.CreatedAt, &ret.UpdatedAt)
-	if err != nil {
+
+	if err := tx.QueryRow(ctx,
+		InsertBucketSql,
+		args).Scan(&ret.ID,
+		&ret.Name,
+		&ret.DisplayName,
+		&ret.Region,
+		&ret.CreatedAt,
+		&ret.UpdatedAt); err != nil {
 		return nil, fmt.Errorf("insert bucket: %w", err)
 	}
 
@@ -195,9 +201,7 @@ func (s *UserS3DBStore) InsertS3ObjectTx(ctx context.Context,
 	file *UserFile) error {
 
 	// First create a file entry
-	err := InsertFileTx(ctx, tx, file)
-
-	if err != nil {
+	if err := InsertFileTx(ctx, tx, file); err != nil {
 		return fmt.Errorf("insert file: %w", err)
 	}
 
@@ -222,9 +226,7 @@ func (s *UserS3DBStore) InsertS3ObjectTx(ctx context.Context,
 		//"size_bytes":   object.Size,
 	}
 
-	_, err = tx.Exec(ctx, InsertObjectSql, args)
-
-	if err != nil {
+	if _, err := tx.Exec(ctx, InsertObjectSql, args); err != nil {
 		return fmt.Errorf("insert object: %w", err)
 	}
 
