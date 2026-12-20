@@ -31,17 +31,16 @@ type (
 const (
 	// postgres version
 	SelectUsersSql = `SELECT 
-		id,
-		name, 
-		email,
-		picture_url,
-		is_locked, 
-		password,
-		email_verified_at, 
-		created_at, 
-		updated_at
-		FROM users
-		`
+			id,
+			name,
+			email,
+			picture_url,
+			is_locked,
+			password,
+			email_verified_at,
+			created_at,
+			updated_at
+		FROM users`
 
 	UsersSql = SelectUsersSql + ` ORDER BY name, email LIMIT @limit OFFSET @offset`
 
@@ -52,16 +51,16 @@ const (
 	//FindUserByUsernameSql = SelectUsersSql + ` WHERE username = @username`
 
 	FindUserByApiKeySql = `SELECT 
-		id, 
-		user_id, 
-		api_key
-		FROM api_keys 
+			id,
+			user_id,
+			api_key
+		FROM api_keys
 		WHERE api_key = @api_key::uuid`
 
 	UserApiKeysSql = `SELECT 
-		id, 
-		api_key
-		FROM api_keys 
+			id, 
+			api_key
+		FROM api_keys
 		WHERE user_id = @id::uuid
 		ORDER BY api_key`
 
@@ -74,19 +73,19 @@ const (
 	// 	ORDER BY name, key`
 
 	RolesSql = `SELECT 
-		id, 
-		name, 
-		description
+			id,
+			name,
+			description
 		FROM roles 
 		ORDER BY rbac.roles.name`
 
 	UserGroupsSql = `SELECT DISTINCT
-		g.id as group_id,
-		g.name as group,
-		r.id as role_id,
-		r.name as role,
-		p.id as permission_id,
-		p.name as permission
+			g.id as group_id,
+			g.name as group,
+			r.id as role_id,
+			r.name as role,
+			p.id as permission_id,
+			p.name as permission
 		FROM users u
 		JOIN rbac.user_groups ug ON u.id = ug.user_id
 		JOIN rbac.group_roles gr ON ug.group_id = gr.group_id
@@ -99,39 +98,36 @@ const (
 
 	// We use null checks on the location fields to avoid overwriting existing values with empty strings
 	InsertOrUpdateUserSql = `INSERT INTO users (
-			email, 
-			password, 
-			name, 
-			picture_url, 
-			email_verified_at,
+			email,
+			name,
+			picture_url,
+			email_verified_at
 		) 
 		VALUES (
-			@email, 
-			@password, 
-			@name, 
-			@picture_url, 
-			@email_verified_at,
+			@email,
+			@name,
+			@picture_url,
+			@email_verified_at
 		) 
-		ON CONFLICT (email) DO UPDATE SET 
-			password = EXCLUDED.password,
+		ON CONFLICT (email) DO UPDATE SET
 			name = EXCLUDED.name,
 			picture_url = EXCLUDED.picture_url,
 			email_verified_at = EXCLUDED.email_verified_at,
 			updated_at = now()
-		RETURNING 
+		RETURNING
 			id,
 			name,
 			email,
 			picture_url,
-			is_locked, 
+			is_locked,
 			password,
-			email_verified_at, 
-			created_at, 
+			email_verified_at,
+			created_at,
 			updated_at,
 			(created_at = updated_at) AS inserted`
 
 	InsertLoginSql = `INSERT INTO logins (
-			user_id, 
+			user_id,
 			ip_address,
 			user_agent,
 			region,
@@ -140,12 +136,12 @@ const (
 			timezone
 		) 
 		VALUES(
-			@user_id, 
-			@ip_address, 
-			@user_agent, 
-			@region, 
-			@city, 
-			@country, 
+			@user_id,
+			@ip_address,
+			@user_agent,
+			@region,
+			@city,
+			@country,
 			@timezone
 		)`
 
@@ -181,7 +177,6 @@ const (
 			email_verified_at`
 
 	SetPasswordSql = `UPDATE users SET password = @password WHERE id = @id::uuid`
-	//SetUsernameSql      = `UPDATE users SET username = @username WHERE id = @id::uuid`
 
 	SetInfoSql       = `UPDATE users SET name = @name WHERE id = @id::uuid`
 	SetEmailSql      = `UPDATE users SET email = @email WHERE id = @id::uuid`
@@ -192,37 +187,37 @@ const (
 	CountUsersSql = `SELECT COUNT(id) FROM users`
 
 	FindRoleByIDSql = `SELECT 
-		rbac.roles.id, 
-		rbac.roles.name,
-		rbac.roles.description 
+			rbac.roles.id, 
+			rbac.roles.name,
+			rbac.roles.description 
 		FROM rbac.roles 
 		WHERE rbac.roles.id = @id::uuid`
 
 	FindRoleByNameSql = `SELECT 
-		rbac.roles.id,
-		rbac.roles.name,
-		rbac.roles.description 
+			rbac.roles.id,
+			rbac.roles.name,
+			rbac.roles.description
 		FROM rbac.roles
 		WHERE rbac.roles.name = @name`
 
 	GroupsSql = `SELECT 
-		rbac.groups.id, 
-		rbac.groups.name,
-		rbac.groups.description 
+			rbac.groups.id, 
+			rbac.groups.name,
+			rbac.groups.description
 		FROM rbac.groups
 		ORDER BY rbac.groups.name`
 
 	FindGroupByIDSql = `SELECT 
-		rbac.groups.id,
-		rbac.groups.name,
-		rbac.groups.description 
+			rbac.groups.id,
+			rbac.groups.name,
+			rbac.groups.description
 		FROM rbac.groups
 		WHERE rbac.groups.id = @id::uuid`
 
 	FindGroupByNameSql = `SELECT 
-		rbac.groups.id,
-		rbac.groups.name,
-		rbac.groups.description 
+			rbac.groups.id,
+			rbac.groups.name,
+			rbac.groups.description
 		FROM rbac.groups
 		WHERE rbac.groups.name = @name`
 
@@ -236,13 +231,16 @@ const (
 		VALUES(@user_id, @auth_provider_id) 
 		ON CONFLICT DO NOTHING`
 
-	UpdateUserAuthProviderSql = `UPDATE user_auth_providers SET updated_at = now()
-		WHERE user_id = @user_id AND auth_provider_id = @auth_provider_id`
+	UpdateUserAuthProviderSql = `UPDATE 
+			user_auth_providers SET updated_at = now()
+		WHERE 
+			user_id = @user_id AND 
+			auth_provider_id = @auth_provider_id`
 
 	UserAuthProvidersSql = `SELECT
-		ap.id as id,
-		ap.name as name,
-		uap.updated_at as updated_at
+			ap.id as id,
+			ap.name as name,
+			uap.updated_at as updated_at
 		FROM user_auth_providers uap
 		JOIN auth_providers ap ON uap.auth_provider_id = ap.id
 		WHERE uap.user_id = @id::uuid`
@@ -259,7 +257,6 @@ func (pgdb *UserDB) Db() *pgxpool.Pool {
 }
 
 func (pgdb *UserDB) NumUsers(ctx context.Context) (int, error) {
-
 	var n int
 
 	if err := pgdb.Pool.QueryRow(ctx, CountUsersSql).Scan(&n); err != nil {
@@ -318,7 +315,6 @@ func (pgdb *UserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*UserSea
 			if err = pgdb.addToUserTx(ctx, tx, false, authUser); err != nil {
 				return err
 			}
-
 		}
 
 		return nil
@@ -338,7 +334,6 @@ func (pgdb *UserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	txRun := sysdb.NewTxRun(pgdb.Pool)
 
 	return txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-
 		authUser, err := pgdb.FindUserByID(ctx, id)
 
 		if err != nil {
@@ -436,10 +431,6 @@ func (pgdb *UserDB) findUserTx(ctx context.Context,
 
 	authUser := &User{}
 
-	//txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
-
-	//if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-
 	if err := tx.QueryRow(ctx, sql, sqlParams).Scan(&authUser.ID,
 		&authUser.Name,
 		&authUser.Email,
@@ -513,7 +504,6 @@ func (pgdb *UserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID) (*User,
 }
 
 func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, user *User) error {
-
 	rows, err := tx.Query(ctx, UserAuthProvidersSql, pgx.NamedArgs{"id": user.ID})
 
 	if err != nil {
@@ -584,7 +574,6 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 
 	rows, err := tx.Query(ctx, UserGroupsSql, pgx.NamedArgs{"id": user.ID})
 	if err != nil {
-		log.Debug().Msgf("user err %v", err)
 		return fmt.Errorf("user roles not found")
 	}
 
@@ -596,30 +585,28 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 	var currentRole *RBACRole = nil
 	var currentPermission *RBACPermission = nil
 
-	var groupId uuid.UUID
+	var groupID uuid.UUID
 	var group string
-	var roleId uuid.UUID
+	var roleID uuid.UUID
 	var role string
-	var permissionId uuid.UUID
+	var permissionID uuid.UUID
 	var permission string
 
 	for rows.Next() {
-
 		if err := rows.Scan(
-			&groupId,
+			&groupID,
 			&group,
-			&roleId,
+			&roleID,
 			&role,
-			&permissionId,
+			&permissionID,
 			&permission); err != nil {
 			return fmt.Errorf("user roles not found: %v", err)
 		}
 
-		if currentGroup == nil || currentGroup.ID != groupId {
+		if currentGroup == nil || currentGroup.ID != groupID {
 			currentGroup = &RBACGroup{}
-
 			if !omitIds {
-				currentGroup.ID = groupId
+				currentGroup.ID = groupID
 			}
 
 			currentGroup.Name = group
@@ -627,11 +614,12 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 			user.Groups = append(user.Groups, currentGroup)
 		}
 
-		if currentRole == nil || currentRole.ID != roleId {
+		if currentRole == nil || currentRole.ID != roleID {
 			currentRole = &RBACRole{}
 			if !omitIds {
-				currentRole.ID = roleId
+				currentRole.ID = roleID
 			}
+
 			currentRole.Name = role
 			currentRole.Permissions = make([]*RBACPermission, 0, 10)
 
@@ -640,11 +628,10 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 
 		currentPermission = &RBACPermission{}
 		if !omitIds {
-			currentPermission.ID = permissionId
+			currentPermission.ID = permissionID
 		}
-		currentPermission.Name = permission
 
-		//log.Debug().Msgf("current permission: %v %v", currentRole, currentPermission)
+		currentPermission.Name = permission
 
 		currentRole.Permissions = append(currentRole.Permissions, currentPermission)
 	}
@@ -652,42 +639,25 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 	return nil
 }
 
-func (pgdb *UserDB) lastLoginTx(ctx context.Context,
-	tx pgx.Tx,
-	userID uuid.UUID) (*client.ClientInfo, error) {
-
-	var client client.ClientInfo
-
-	if err := tx.QueryRow(ctx, LastLoginSql, pgx.NamedArgs{"id": userID}).Scan(
-		&client.ID,
-		&client.ClientIP,
-		&client.UserAgent,
-		&client.Region,
-		&client.City,
-		&client.Country,
-		&client.Timezone,
-		&client.CreatedAt,
-		&client.UpdatedAt,
-	); err != nil {
-		return nil, fmt.Errorf("last login not found: %v", err)
-	}
-
-	return &client, nil
-}
-
 func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 	tx pgx.Tx,
-	authUser *User) error {
+	user *User) error {
 
-	clientInfo, err := pgdb.lastLoginTx(ctx, tx, authUser.ID)
+	user.ClientInfo = &client.ClientInfo{}
 
-	if err != nil {
-		return err
+	if err := tx.QueryRow(ctx, LastLoginSql, pgx.NamedArgs{"id": user.ID}).Scan(
+		&user.ClientInfo.ID,
+		&user.ClientInfo.ClientIP,
+		&user.ClientInfo.UserAgent,
+		&user.ClientInfo.Region,
+		&user.ClientInfo.City,
+		&user.ClientInfo.Country,
+		&user.ClientInfo.Timezone,
+		&user.ClientInfo.CreatedAt,
+		&user.ClientInfo.UpdatedAt,
+	); err != nil {
+		return fmt.Errorf("last login not found: %v", err)
 	}
-
-	log.Debug().Msgf("adding last login to user %s", authUser.ID)
-
-	authUser.ClientInfo = clientInfo
 
 	return nil
 }
@@ -1048,7 +1018,6 @@ func (pgdb *UserDB) CreateUserFromSignup(ctx context.Context,
 	// assume email is not verified
 	return pgdb.CreateUser(ctx,
 		user.Email,
-		user.Password,
 		user.Name,
 		user.PictureUrl,
 		false,
@@ -1074,7 +1043,7 @@ func (pgdb *UserDB) CreateUserFromOAuth2(ctx context.Context,
 	log.Debug().Msgf("create user from oauth2 %s %s %s", email, name, pictureUrl)
 
 	// user does not exist so create. We trust oauth2 so run in admin mode to bypass locked check and set email as verified
-	return pgdb.CreateUser(ctx, email, "", name, pictureUrl, true, authProvider, true, location)
+	return pgdb.CreateUser(ctx, email, name, pictureUrl, true, authProvider, true, location)
 
 }
 
@@ -1115,8 +1084,7 @@ func (pgdb *UserDB) AddUserAuthProvider(ctx context.Context,
 	err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx,
 			InsertUserAuthProviderSql,
-			pgx.NamedArgs{"user_id": user.ID,
-				"auth_provider_id": authProvider.ID}); err != nil {
+			pgx.NamedArgs{"user_id": user.ID, "auth_provider_id": authProvider.ID}); err != nil {
 			return err
 		}
 
@@ -1134,7 +1102,6 @@ func (pgdb *UserDB) AddUserAuthProvider(ctx context.Context,
 
 func (pgdb *UserDB) CreateUser(ctx context.Context,
 	email *webforms.EmailAddress,
-	password string,
 	name string,
 	pictureUrl *web.CustomURL,
 	emailIsVerified bool,
@@ -1142,11 +1109,11 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 	adminMode bool,
 	client *client.ClientInfo) (*User, error) {
 
-	if err := CheckPassword(password); err != nil {
-		return nil, err
-	}
+	// if err := CheckPassword(password); err != nil {
+	// 	return nil, err
+	// }
 
-	hash := HashPassword(password)
+	// hash := HashPassword(password)
 
 	// default to unverified i.e. if time is epoch (1970) assume
 	// unverified
@@ -1176,7 +1143,6 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 			InsertOrUpdateUserSql,
 			pgx.NamedArgs{
 				"email":             email,
-				"password":          hash,
 				"name":              name,
 				"picture_url":       pictureUrl,
 				"email_verified_at": emailVerifiedAt,
@@ -1211,14 +1177,6 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 			return err
 		}
 
-		// Call function again to get the user details
-		//authUser, err := pgdb.FindUserByEmail(ctx, email)
-
-		// if err != nil {
-		// 	log.Debug().Msgf("find by error user %v", err)
-		// 	return nil, err
-		// }
-
 		log.Debug().Msgf("created user %v who exists %v", authUser, !inserted)
 
 		if inserted {
@@ -1251,89 +1209,6 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 	// Add groups and keys to user
 	return authUser, nil
 }
-
-// func (pgdb *UserDB) updateUser(ctx context.Context,
-// 	authUser *User,
-// 	email *mail.Address,
-// 	username string,
-// 	password string,
-// 	name string,
-// 	pictureUrl string,
-// 	emailIsVerified bool,
-// 	authProvider string,
-// 	adminMode bool,
-// 	timezone *time.Location) (*User, error) {
-// 	err := CheckPassword(password)
-
-// 	log.Debug().Msgf("stupd %s", pictureUrl)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	log.Debug().Msgf("update user found   %s %s", email, pictureUrl)
-
-// 	// user already exists so check if verified
-
-// 	//if authUser.EmailVerifiedAt > userdb.EmailNotVerifiedDate {
-// 	//	return nil, NewAccountError("user already registered: please sign up with a different email address")
-// 	//}
-
-// 	if emailIsVerified {
-// 		_, err := pgdb.SetEmailIsVerified(ctx, authUser)
-
-// 		if err != nil {
-// 			return nil, err
-// 		}
-
-// 	}
-
-// 	// if user is not verified, update the password since we assume
-// 	// rightful owner of email address will keep trying until verified
-// 	// this is to stop people blocking creation of accounts by just
-// 	// signing up with email addresses they have no intention of
-// 	// verifying. Since createUser is called by oauth2 signins and
-// 	// may be updating an existing account, we do not update password
-// 	// if user account is locked.
-
-// 	canUpdate := adminMode || !authUser.IsLocked
-
-// 	//_, err := pgdb.SetUsername(authUser, username, false)
-
-// 	err = pgdb.SetUserInfo(ctx, authUser, username, name, canUpdate)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	_, err = pgdb.SetPassword(ctx, authUser, password, canUpdate)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	err = pgdb.SetPictureUrl(ctx, authUser, pictureUrl, adminMode)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	// add info about signin
-// 	ap, err := pgdb.FindAuthProviderByName(ctx, authProvider)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	err = pgdb.AddUserAuthProvider(ctx, authUser, ap)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	// ensure user is the updated version
-// 	return authUser, nil //pgdb.FindUserById(authUser.Id)
-
-// }
 
 func NewUserSearchResults(users []*User, stats *sysdb.RecordStats) *UserSearchResults {
 	return &UserSearchResults{
