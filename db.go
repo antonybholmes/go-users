@@ -26,6 +26,11 @@ type (
 		Stats *sysdb.RecordStats
 		Users []*User
 	}
+
+	// So we can deal with both pgx.Row and pgx.Rows
+	RowScan interface {
+		Scan(dest ...any) error
+	}
 )
 
 const (
@@ -48,13 +53,18 @@ const (
 
 	FindUserByEmailSql = SelectUsersSql + ` WHERE email = @email`
 
-	//FindUserByUsernameSql = SelectUsersSql + ` WHERE username = @username`
-
 	FindUserByApiKeySql = `SELECT 
-			id,
-			user_id,
-			api_key
+			u.id,
+			u.name,
+			u.email,
+			u.picture_url,
+			u.is_locked,
+			u.password,
+			u.email_verified_at,
+			u.created_at,
+			u.updated_at
 		FROM api_keys
+		JOIN users u ON api_keys.user_id = u.id
 		WHERE api_key = @api_key::uuid`
 
 	UserApiKeysSql = `SELECT 
@@ -138,7 +148,7 @@ const (
 			email_verified_at,
 			created_at,
 			updated_at,
-			(created_at = updated_at) AS inserted`
+			(created_at = updated_at) AS is_new_user`
 
 	InsertLoginSql = `INSERT INTO logins (
 			user_id,
@@ -306,18 +316,23 @@ func (pgdb *UserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*UserSea
 			// need to initialize slices here to avoid nil
 			authUser := &User{}
 
-			if err := rows.Scan(&authUser.ID,
-				&authUser.Name,
-				&authUser.Email,
-				&authUser.PictureUrl,
-				&authUser.IsLocked,
-				&authUser.HashedPassword,
-				&authUser.EmailVerifiedAt,
-				&authUser.CreatedAt,
-				&authUser.UpdatedAt); err != nil {
+			if err := scanUser(rows, authUser); err != nil {
 				log.Debug().Msgf("users err %s", err)
 				return err
 			}
+
+			// if err := rows.Scan(&authUser.ID,
+			// 	&authUser.Name,
+			// 	&authUser.Email,
+			// 	&authUser.PictureUrl,
+			// 	&authUser.IsLocked,
+			// 	&authUser.HashedPassword,
+			// 	&authUser.EmailVerifiedAt,
+			// 	&authUser.CreatedAt,
+			// 	&authUser.UpdatedAt); err != nil {
+			// 	log.Debug().Msgf("users err %s", err)
+			// 	return err
+			// }
 
 			authUsers = append(authUsers, authUser)
 		}
@@ -345,26 +360,22 @@ func (pgdb *UserDB) Users(ctx context.Context, page *sysdb.RecordPage) (*UserSea
 
 func (pgdb *UserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 
+	user := &User{ID: id}
+
 	txRun := sysdb.NewTxRun(pgdb.Pool)
 
 	return txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		authUser, err := pgdb.FindUserByID(ctx, id)
-
-		if err != nil {
+		if err := pgdb.findUserByIDTx(ctx, tx, user); err != nil {
 			return err
 		}
 
-		if UserHasAdminRole(authUser) {
+		if UserHasSuperPermission(user) {
 			return NewAccountError("cannot delete admin account")
 		}
 
-		_, err = tx.Exec(ctx, DeleteUserSql, pgx.NamedArgs{"id": id})
+		_, err := tx.Exec(ctx, DeleteUserSql, pgx.NamedArgs{"id": id})
 
-		if err != nil {
-			return err
-		}
-
-		return nil
+		return err
 	})
 }
 
@@ -373,17 +384,35 @@ func (pgdb *UserDB) FindUserByEmail(ctx context.Context, email *webforms.EmailAd
 		return nil, NewAccountError("email is empty")
 	}
 
+	user := &User{}
+
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
-	var user *User
-
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
-		user, err = pgdb.findUserTx(ctx,
+		return pgdb.findUserTx(ctx,
 			tx,
 			FindUserByEmailSql,
-			pgx.NamedArgs{"email": email})
-		return err
+			pgx.NamedArgs{"email": email},
+			user)
+	}); err != nil {
+		return nil, err
+	}
+
+	return user, nil
+}
+
+func (pgdb *UserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID) (*User, error) {
+
+	user := &User{}
+
+	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
+
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return pgdb.findUserTx(ctx,
+			tx,
+			FindUserByApiKeySql,
+			pgx.NamedArgs{"api_key": key},
+			user)
 	}); err != nil {
 		return nil, err
 	}
@@ -418,14 +447,12 @@ func (pgdb *UserDB) FindUserByEmail(ctx context.Context, email *webforms.EmailAd
 // }
 
 func (pgdb *UserDB) FindUserByID(ctx context.Context, id uuid.UUID) (*User, error) {
-	var user *User
+	user := &User{ID: id}
 
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
-		user, err = pgdb.findUserByIDTx(ctx, tx, id)
-		return err
+		return pgdb.findUserByIDTx(ctx, tx, user)
 	}); err != nil {
 		return nil, err
 	}
@@ -433,35 +460,38 @@ func (pgdb *UserDB) FindUserByID(ctx context.Context, id uuid.UUID) (*User, erro
 	return user, nil
 }
 
-func (pgdb *UserDB) findUserByIDTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*User, error) {
-	return pgdb.findUserTx(ctx, tx, FindUserByIdSql, pgx.NamedArgs{"id": id})
+func (pgdb *UserDB) findUserByIDTx(ctx context.Context, tx pgx.Tx, user *User) error {
+	return pgdb.findUserTx(ctx, tx, FindUserByIdSql, pgx.NamedArgs{"id": user.ID}, user)
 }
 
 // Helper function used by various FindUser methods. Converts a db row to an AuthUser
 func (pgdb *UserDB) findUserTx(ctx context.Context,
 	tx pgx.Tx,
 	sql string,
-	sqlParams pgx.NamedArgs) (*User, error) {
+	sqlParams pgx.NamedArgs,
+	user *User) error {
 
-	authUser := &User{}
+	// if err := tx.QueryRow(ctx, sql, sqlParams).Scan(&user.ID,
+	// 	&user.Name,
+	// 	&user.Email,
+	// 	&user.PictureUrl,
+	// 	&user.IsLocked,
+	// 	&user.HashedPassword,
+	// 	&user.EmailVerifiedAt,
+	// 	&user.CreatedAt,
+	// 	&user.UpdatedAt); err != nil {
+	// 	return err
+	// }
 
-	if err := tx.QueryRow(ctx, sql, sqlParams).Scan(&authUser.ID,
-		&authUser.Name,
-		&authUser.Email,
-		&authUser.PictureUrl,
-		&authUser.IsLocked,
-		&authUser.HashedPassword,
-		&authUser.EmailVerifiedAt,
-		&authUser.CreatedAt,
-		&authUser.UpdatedAt); err != nil {
-		return nil, err
+	if err := scanUser(tx.QueryRow(ctx, sql, sqlParams), user); err != nil {
+		return err
 	}
 
-	if err := pgdb.addToUserTx(ctx, tx, true, authUser); err != nil {
-		return nil, err
+	if err := pgdb.addToUserTx(ctx, tx, true, user); err != nil {
+		return err
 	}
 
-	return authUser, nil
+	return nil
 }
 
 // Helper function to add groups, auth providers, and API keys to a user.
@@ -494,29 +524,6 @@ func (pgdb *UserDB) addToUserTx(ctx context.Context,
 	return nil
 }
 
-func (pgdb *UserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID) (*User, error) {
-
-	var id string
-	var userId uuid.UUID
-
-	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
-
-	var user *User
-	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, FindUserByApiKeySql, pgx.NamedArgs{"api_key": key}).Scan(&id,
-			&userId, &key); err != nil {
-			return err
-		}
-		var err error
-		user, err = pgdb.findUserByIDTx(ctx, tx, userId)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-
-	return user, nil
-}
-
 func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, user *User) error {
 	rows, err := tx.Query(ctx, UserAuthProvidersSql, pgx.NamedArgs{"id": user.ID})
 
@@ -531,13 +538,10 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, use
 	for rows.Next() {
 		var provider AuthProvider
 
-		err := rows.Scan(
+		if err := rows.Scan(
 			&provider.ID,
 			&provider.Name,
-			&provider.UpdatedAt)
-
-		if err != nil {
-			log.Error().Msgf("error scanning user groups %v", err)
+			&provider.UpdatedAt); err != nil {
 			return fmt.Errorf("user roles not found: %v", err)
 		}
 
@@ -584,9 +588,6 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 	omitIds bool,
 	user *User) error {
 
-	roles := make([]*RBACRole, 0, 10)
-	permissions := make([]*RBACPermission, 0, 10)
-
 	log.Debug().Msgf("getting user groups for %s", user.ID)
 
 	err := pgdb.rbacTx(ctx,
@@ -595,8 +596,8 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 		pgx.NamedArgs{"id": user.ID},
 		omitIds,
 		user.Groups,
-		roles,
-		permissions)
+		nil,
+		nil)
 	return err
 }
 
@@ -778,7 +779,7 @@ func (pgdb *UserDB) FindRoleByID(ctx context.Context, id uuid.UUID) (*RBACRole, 
 // FindGroupByName finds group by public id or name
 func (pgdb *UserDB) FindGroupByID(ctx context.Context, id uuid.UUID) (*RBACGroup, error) {
 
-	var group RBACGroup
+	group := &RBACGroup{}
 
 	if err := pgdb.Pool.QueryRow(ctx,
 		FindGroupByIDSql,
@@ -788,12 +789,12 @@ func (pgdb *UserDB) FindGroupByID(ctx context.Context, id uuid.UUID) (*RBACGroup
 		return nil, NewAccountError(fmt.Sprintf("%s group not found: %v", id, err))
 	}
 
-	return &group, nil
+	return group, nil
 }
 
 func (pgdb *UserDB) findGroupByName(ctx context.Context, tx pgx.Tx, name string) (*RBACGroup, error) {
 
-	var group RBACGroup
+	group := &RBACGroup{}
 
 	if err := tx.QueryRow(ctx,
 		FindGroupByNameSql,
@@ -803,7 +804,7 @@ func (pgdb *UserDB) findGroupByName(ctx context.Context, tx pgx.Tx, name string)
 		return nil, NewAccountError(fmt.Sprintf("%s group not found: %v", name, err))
 	}
 
-	return &group, nil
+	return group, nil
 }
 
 // set that the email is verified by updating the verification timestamp
@@ -854,6 +855,8 @@ func (pgdb *UserDB) SetPassword(ctx context.Context,
 		return "", err
 	}
 
+	// empty passwords are treated as no password set
+	// and will require auth via some other method (e.g., OAuth, SSO)
 	hash := ""
 
 	if password != "" {
@@ -881,20 +884,16 @@ func (pgdb *UserDB) SetUserInfo(ctx context.Context,
 			return NewAccountError("account is locked and cannot be edited")
 		}
 
-		err := CheckName(name)
-
-		if err != nil {
+		if err := CheckName(name); err != nil {
 			return err
 		}
 	}
 
-	_, err := pgdb.Pool.Exec(ctx,
+	if _, err := pgdb.Pool.Exec(ctx,
 		SetInfoSql,
 		pgx.NamedArgs{
 			"name": name,
-			"id":   user.ID})
-
-	if err != nil {
+			"id":   user.ID}); err != nil {
 		return NewAccountError("could not update user info")
 	}
 
@@ -910,9 +909,7 @@ func (pgdb *UserDB) SetEmailAddress(ctx context.Context,
 		return NewAccountError("account is locked and cannot be edited")
 	}
 
-	_, err := pgdb.Pool.Exec(ctx, SetEmailSql, pgx.NamedArgs{"email": address, "id": user.ID})
-
-	if err != nil {
+	if _, err := pgdb.Pool.Exec(ctx, SetEmailSql, pgx.NamedArgs{"email": address, "id": user.ID}); err != nil {
 		return NewAccountError("could not update email address")
 	}
 
@@ -928,9 +925,7 @@ func (pgdb *UserDB) SetPictureUrl(ctx context.Context,
 		return NewAccountError("account is locked and cannot be edited")
 	}
 
-	_, err := pgdb.Pool.Exec(ctx, SetPictureUrlSql, pgx.NamedArgs{"picture_url": pictureUrl, "id": user.ID})
-
-	if err != nil {
+	if _, err := pgdb.Pool.Exec(ctx, SetPictureUrlSql, pgx.NamedArgs{"picture_url": pictureUrl, "id": user.ID}); err != nil {
 		return NewAccountError("could not update picture URL")
 	}
 
@@ -956,29 +951,19 @@ func (pgdb *UserDB) SetUserGroups(ctx context.Context,
 func (pgdb *UserDB) setUserGroupsTx(ctx context.Context,
 	tx pgx.Tx,
 	user *User,
-	groups []uuid.UUID,
+	groupIDs []uuid.UUID,
 	adminMode bool) error {
 	if !adminMode && user.IsLocked {
 		return NewAccountError("account is locked and cannot be edited")
 	}
 
 	// remove existing roles,
-	_, err := tx.Exec(ctx, DeleteUserGroupsSql, pgx.NamedArgs{"id": user.ID})
-
-	if err != nil {
+	if _, err := tx.Exec(ctx, DeleteUserGroupsSql, pgx.NamedArgs{"id": user.ID}); err != nil {
 		return err
 	}
 
-	for _, group := range groups {
-		g, err := pgdb.FindGroupByID(ctx, group)
-
-		if err != nil {
-			return err
-		}
-
-		err = pgdb.assignUserToGroup(ctx, tx, user, g, adminMode)
-
-		if err != nil {
+	for _, group := range groupIDs {
+		if err := pgdb.setUserGroupTx(ctx, tx, user, group, adminMode); err != nil {
 			return NewAccountError(fmt.Sprintf("could not add user to group %s: %v", group, err))
 		}
 	}
@@ -986,27 +971,26 @@ func (pgdb *UserDB) setUserGroupsTx(ctx context.Context,
 	return nil
 }
 
-// assignUserToGroup adds a user to a specific group in the database.
+// setUserGroupTx adds a user to a specific group in the database.
 // It checks if the user is locked and returns an error if the operation is not allowed.
-func (pgdb *UserDB) assignUserToGroup(ctx context.Context,
+func (pgdb *UserDB) setUserGroupTx(ctx context.Context,
 	tx pgx.Tx,
 	user *User,
-	group *RBACGroup,
+	groupID uuid.UUID,
 	adminMode bool) error {
 	if !adminMode && user.IsLocked {
 		return NewAccountError("account is locked and cannot be edited")
 	}
 
-	_, err := tx.Exec(ctx, InsertUserGroupSql, pgx.NamedArgs{"user_id": user.ID, "group_id": group.ID})
-
-	if err != nil {
+	if _, err := tx.Exec(ctx, InsertUserGroupSql, pgx.NamedArgs{"user_id": user.ID, "group_id": groupID}); err != nil {
 		return NewAccountError(fmt.Sprintf("could not add user to group: %v", err))
 	}
 
 	return nil
 }
 
-func (pgdb *UserDB) CreateApiKeyForUser(ctx context.Context,
+func (pgdb *UserDB) createApiKeyForUserTx(ctx context.Context,
+	tx pgx.Tx,
 	user *User, adminMode bool) error {
 	if !adminMode && user.IsLocked {
 		return NewAccountError("account is locked and cannot be edited")
@@ -1014,11 +998,9 @@ func (pgdb *UserDB) CreateApiKeyForUser(ctx context.Context,
 
 	uuid := uuid.NewV7()
 
-	_, err := pgdb.Pool.Exec(ctx,
+	if _, err := tx.Exec(ctx,
 		InsertApiKeySql,
-		pgx.NamedArgs{"user_id": user.ID, "api_key": uuid})
-
-	if err != nil {
+		pgx.NamedArgs{"user_id": user.ID, "api_key": uuid}); err != nil {
 		return err
 	}
 
@@ -1156,7 +1138,7 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 	log.Debug().Msgf("%s %s", email.String(), emailVerifiedAt)
 
 	// we can check if row was inserted or updated using the returned 'inserted' boolean
-	var inserted bool
+	isNewUser := false
 
 	authUser := &User{}
 
@@ -1184,7 +1166,7 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 			&authUser.EmailVerifiedAt,
 			&authUser.CreatedAt,
 			&authUser.UpdatedAt,
-			&inserted); err != nil {
+			&isNewUser); err != nil {
 			log.Debug().Msgf("error making person %s %v", email, err)
 			return err
 		}
@@ -1204,9 +1186,9 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 			return err
 		}
 
-		log.Debug().Msgf("created user %v who exists %v", authUser, !inserted)
+		log.Debug().Msgf("created user %v who exists %v", authUser, !isNewUser)
 
-		if inserted {
+		if isNewUser {
 			group, err := pgdb.findGroupByName(ctx, tx, GroupLogin)
 
 			if err != nil {
@@ -1214,12 +1196,12 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 			}
 
 			// Give user standard role and ability to login
-			if err := pgdb.assignUserToGroup(ctx, tx, authUser, group, true); err != nil {
+			if err := pgdb.setUserGroupTx(ctx, tx, authUser, group.ID, true); err != nil {
 				log.Debug().Msgf("error adding user to group %s %v", email, err)
 				return err
 			}
 
-			if err := pgdb.CreateApiKeyForUser(ctx, authUser, true); err != nil {
+			if err := pgdb.createApiKeyForUserTx(ctx, tx, authUser, true); err != nil {
 				return err
 			}
 
@@ -1242,4 +1224,18 @@ func NewUserSearchResults(users []*User, stats *sysdb.RecordStats) *UserSearchRe
 		Stats: stats,
 		Users: users,
 	}
+}
+
+func scanUser(row RowScan, user *User) error {
+	return row.Scan(
+		&user.ID,
+		&user.Name,
+		&user.Email,
+		&user.PictureUrl,
+		&user.IsLocked,
+		&user.HashedPassword,
+		&user.EmailVerifiedAt,
+		&user.CreatedAt,
+		&user.UpdatedAt,
+	)
 }

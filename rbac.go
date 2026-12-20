@@ -2,17 +2,16 @@ package users
 
 import (
 	"slices"
-	"uuid"
 
 	"github.com/antonybholmes/go-sys/collections"
 	sysdb "github.com/antonybholmes/go-sys/db"
 )
 
 type (
-	Role struct {
-		Name        string   `json:"name"`
-		Permissions []string `json:"permissions"`
-	}
+	// RBACRole struct {
+	// 	Name        string   `json:"name"`
+	// 	Permissions []string `json:"permissions"`
+	// }
 
 	RBACEntity sysdb.UUIDEntity
 
@@ -51,10 +50,10 @@ const (
 	RolePermissionSep = "::"
 	ResourceActionSep = ":"
 
-	RoleSuper = "root::*:*"
-	RoleAdmin = "admin::*:*"
+	//RoleSuper = "root::*:*"
+	//RoleAdmin = "admin::*:*"
 	//RoleUser  = "user:*"
-	RoleWebLogin = "login::web:login"
+	//RoleWebLogin = "login::web:login"
 	//RoleRdfRead  = "rdf:read:*"
 
 	AdminPermission    = "*:*"
@@ -66,36 +65,34 @@ const (
 	GroupLogin = "login"
 )
 
-func userHasRole(groups []*RBACGroup, f func(roles collections.Set[string]) bool) bool {
-	permissions := collections.NewSet[string]()
+// userHasPermission checks if any of the user's groups have a permission that satisfies the given function.
+// The function f should return true if the permission matches the desired criteria. It will return true
+// if any permission satisfies the function.
+func userHasPermission(user *User, f func(permission string) bool) bool {
 
-	for _, g := range groups {
+	for _, g := range user.Groups {
 		for _, r := range g.Roles {
 			for _, p := range r.Permissions {
-				// of the form role::resource:action
-				permissions.Add(r.Name + RolePermissionSep + p.Name)
+				// of the form resource:action
+				if f(p.Name) {
+					return true
+				}
 			}
 		}
 	}
 
-	return f(permissions)
+	return false
 }
 
-func UserHasSuperRole(user *User) bool {
-	return userHasRole(user.Groups, func(roles collections.Set[string]) bool {
-		return roles.Has(RoleSuper)
+func UserHasSuperPermission(user *User) bool {
+	return userHasPermission(user, func(permission string) bool {
+		return permission == AdminPermission
 	})
 }
 
-func UserHasAdminRole(user *User) bool {
-	return userHasRole(user.Groups, func(roles collections.Set[string]) bool {
-		return roles.Has(RoleAdmin) || roles.Has(RoleSuper)
-	})
-}
-
-func UserHasWebLoginInRole(user *User) bool {
-	return userHasRole(user.Groups, func(roles collections.Set[string]) bool {
-		return roles.Has(RoleWebLogin)
+func UserHasWebLoginPermission(user *User) bool {
+	return userHasPermission(user, func(permission string) bool {
+		return permission == WebLoginPermission
 	})
 }
 
@@ -134,47 +131,11 @@ func UserHasWebLoginInRole(user *User) bool {
 // 	return roles //.Keys()
 // }
 
-// Simplify user groups to role permissions for use in tokens etc which
-// don't need the full group structure but just the roles and permissions
-func GetRolesFromUser(user *User) []*Role {
-	ret := make([]*Role, 0, len(user.Groups))
-
-	used := collections.NewSet[uuid.UUID]()
-
-	for _, g := range user.Groups {
-		for _, r := range g.Roles {
-			// skip if we have already added this role
-			if used.Has(r.ID) {
-				continue
-			}
-
-			used.Add(r.ID)
-
-			rp := &Role{
-				Name:        r.Name,
-				Permissions: make([]string, 0, len(r.Permissions)),
-			}
-
-			for _, p := range r.Permissions {
-				rp.Permissions = append(rp.Permissions, p.Name)
-			}
-
-			ret = append(ret, rp)
-		}
-	}
-
-	return ret
-}
-
-func FormatRole(roleName, permission string) string {
-	return roleName + "::" + permission
-}
-
-func FlattenRole(role *Role) []string {
+func FlattenRole(role *RBACRole) []string {
 	ret := make([]string, 0, len(role.Permissions))
 
 	for _, p := range role.Permissions {
-		ret = append(ret, FormatRole(role.Name, p))
+		ret = append(ret, role.Name+"::"+p.Name)
 	}
 
 	return ret
@@ -182,7 +143,7 @@ func FlattenRole(role *Role) []string {
 
 // FlattenRoles converts a slice of RolePermissions to a flat slice of strings
 // in the format "role:permission"
-func FlattenRoles(roles []*Role) []string {
+func FlattenRoles(roles []*RBACRole) []string {
 	ret := make([]string, 0, len(roles)*2)
 
 	for _, rp := range roles {
@@ -197,51 +158,46 @@ func FlattenRoles(roles []*Role) []string {
 // }
 
 // Get a sorted list of unique permissions from a list of roles
-func RolesToPermissions(roles []*Role) []string {
+func RolesToPermissions(roles []*RBACRole) []string {
 	permissionSet := collections.NewSet[string]()
 
 	for _, rp := range roles {
 		for _, p := range rp.Permissions {
-			permissionSet.Add(p)
+			permissionSet.Add(p.Name)
 		}
 	}
 
 	return collections.SortedKeys(permissionSet)
 }
 
-func hasRole(roles []*Role, f func(roles collections.Set[string]) bool) bool {
-	roleSet := collections.NewSet[string]()
-
-	for _, rp := range roles {
-		roleSet.ListUpdate(FlattenRole(rp))
-
+// Returns the unique permissions for a given user object as a sorted slice of strings.
+// This function is not database related and only inspects the user's in-memory group and role data.
+func UserPermissions(user *User) []string {
+	if user == nil || user.Groups == nil || len(user.Groups) == 0 {
+		return nil
 	}
 
-	return f(roleSet)
+	permissions := collections.NewSet[string]()
+
+	for _, g := range user.Groups {
+		for _, r := range g.Roles {
+			for _, p := range r.Permissions {
+				permissions.Add(p.Name)
+			}
+		}
+	}
+
+	return collections.SortedKeys(permissions)
 }
 
-func HasSuperRole(roles []*Role) bool {
-	return hasRole(roles, func(roles collections.Set[string]) bool {
-		return roles.Has(RoleSuper)
-	})
-}
-
-func HasAdminRole(roles []*Role) bool {
-	return hasRole(roles, func(roles collections.Set[string]) bool {
-		return roles.Has(RoleAdmin) || roles.Has(RoleSuper)
-	})
-}
-
-func HasWebLoginInRole(roles []*Role) bool {
-	return hasRole(roles, func(roles collections.Set[string]) bool {
-		return roles.Has(RoleWebLogin)
-	})
-}
-
+// HasAdminPermission checks if the given permissions slice contains the admin permission.
+// Primarily for use with permissions in a jwt as a quick check for admin access and
+// does not check the user's roles or groups directly.
 func HasAdminPermission(permissions []string) bool {
 	return slices.Contains(permissions, AdminPermission)
 }
 
+// HasPermission checks if the given permissions slice contains the specified permission.
 func HasWebLoginPermission(permissions []string) bool {
 	return slices.Contains(permissions, WebLoginPermission)
 }

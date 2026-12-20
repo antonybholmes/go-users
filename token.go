@@ -199,8 +199,7 @@ func (tc *TokenCreator) AccessToken(c *gin.Context,
 	user *User,
 	audience jwt.ClaimStrings) (string, error) {
 
-	roles := GetRolesFromUser(user)
-	permissions := RolesToPermissions(roles)
+	permissions := UserPermissions(user)
 
 	return tc.AccessTokenUsingPermissions(c, user.ID, user.Email, audience, permissions)
 }
@@ -223,15 +222,15 @@ func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 }
 
 func (tc *TokenCreator) UpdateToken(c *gin.Context,
-	authUser *User,
+	user *User,
 	audience jwt.ClaimStrings) (string, error) {
-	roles := GetRolesFromUser(authUser)
-	permissions := RolesToPermissions(roles)
+
+	permissions := UserPermissions(user)
 
 	claims := AuthUserJWTClaims{
 		Type:             TokenTypeUpdate,
 		Permissions:      permissions,
-		RegisteredClaims: makeDefaultClaimsWithTTL(authUser.ID, audience, auth.Ttl1Min)}
+		RegisteredClaims: makeDefaultClaimsWithTTL(user.ID, audience, auth.Ttl1Min)}
 
 	return tc.tokenSigner.Sign(claims)
 }
