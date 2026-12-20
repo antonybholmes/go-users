@@ -269,6 +269,7 @@ func CheckFileS3Object(file *UserFile) error {
 	if file.S3Object == nil {
 		return fmt.Errorf("no S3 object associated with job file")
 	}
+
 	if file.S3Object.Key == "" {
 		return fmt.Errorf("file key is empty")
 	}

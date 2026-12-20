@@ -99,7 +99,7 @@ func UserJWTMiddleware(claimsParser *UserJWTParser) gin.HandlerFunc {
 func checkJWTUserExistsMiddleware(c *gin.Context, f func(c *gin.Context, claims *users.AuthUserJWTClaims)) {
 
 	// user is a jwt
-	user, err := GetJwtUser(c)
+	user, err := GetJWTUser(c)
 
 	if err != nil {
 		web.UserDoesNotExistResp(c)
@@ -136,7 +136,7 @@ func JWTIsSpecificTokenTypeMiddleware(tokenType users.TokenType,
 
 }
 
-func JwtIsAdminMiddleware() gin.HandlerFunc {
+func JWTIsAdminMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *users.AuthUserJWTClaims) {
 
@@ -151,7 +151,7 @@ func JwtIsAdminMiddleware() gin.HandlerFunc {
 	}
 }
 
-func JwtCanSigninMiddleware() gin.HandlerFunc {
+func JWTCanSigninMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *users.AuthUserJWTClaims) {
 
@@ -168,7 +168,7 @@ func JwtCanSigninMiddleware() gin.HandlerFunc {
 
 // Gets the JWT user claims from the context. Microservices
 // should expect to find the JWT claims in the user slot.
-func GetJwtUser(c *gin.Context) (*users.AuthUserJWTClaims, error) {
+func GetJWTUser(c *gin.Context) (*users.AuthUserJWTClaims, error) {
 
 	v, exists := c.Get("user")
 
@@ -182,8 +182,8 @@ func GetJwtUser(c *gin.Context) (*users.AuthUserJWTClaims, error) {
 }
 
 // Enforces that there is a JWT user with permissions and calls the supplied route function with it
-func JwtUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, isAdmin bool, user *users.AuthUserJWTClaims)) {
-	user, err := GetJwtUser(c)
+func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, isAdmin bool, user *users.AuthUserJWTClaims)) {
+	user, err := GetJWTUser(c)
 
 	if err != nil {
 		c.Error(err)
