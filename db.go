@@ -23,8 +23,8 @@ type (
 	}
 
 	UserSearchResults struct {
-		Stats *sysdb.RecordStats
-		Users []*User
+		Stats *sysdb.RecordStats `json:"stats"`
+		Users []*User            `json:"users"`
 	}
 
 	// So we can deal with both pgx.Row and pgx.Rows
@@ -163,36 +163,42 @@ const (
 
 	InsertLoginSql = `INSERT INTO logins (
 			user_id,
-			ip_address,
-			user_agent,
-			region,
-			city,
-			country,
-			timezone
-		) 
-		VALUES(
-			@user_id,
-			@ip_address,
-			@user_agent,
-			@region,
-			@city,
-			@country,
-			@timezone
-		)`
-
-	LastLoginSql = `SELECT
-			id,
-			ip_address,
+			client_ip,
 			user_agent,
 			region,
 			city,
 			country,
 			timezone,
+			latitude,
+			longitude
+		) 
+		VALUES(
+			@user_id,
+			@client_ip,
+			@user_agent,
+			@region,
+			@city,
+			@country,
+			@timezone,
+			@latitude,
+			@longitude
+		)`
+
+	LastLoginSql = `SELECT
+			id,
+			client_ip,
+			user_agent,
+			region,
+			city,
+			country,
+			timezone,
+			latitude,
+			longitude,
 			created_at,
 			updated_at
 		FROM logins 
 		WHERE user_id = @id::uuid 
-		ORDER BY created_at DESC LIMIT 1`
+		ORDER BY created_at DESC LIMIT @limit`
 
 	DeleteUserGroupsSql = "DELETE FROM rbac.user_groups WHERE user_id = @id::uuid"
 
@@ -292,7 +298,9 @@ func (pgdb *UserDB) Db() *pgxpool.Pool {
 }
 
 // AdminUserList retrieves a paginated list of all users for admin purposes.
-func (pgdb *UserDB) AdminUserList(ctx context.Context, page *sysdb.RecordPage) (*UserSearchResults, error) {
+func (pgdb *UserDB) AdminUserList(ctx context.Context,
+	loginHistory int,
+	page *sysdb.RecordPage) (*UserSearchResults, error) {
 
 	var n int
 	users := make([]*User, 0, page.PageSize)
@@ -343,7 +351,7 @@ func (pgdb *UserDB) AdminUserList(ctx context.Context, page *sysdb.RecordPage) (
 		// nested queries, so we complete the rows query above, then
 		// run separate ones to add groups etc.
 		for _, user := range users {
-			if err = pgdb.addToUserTx(ctx, tx, true, user); err != nil {
+			if err = pgdb.addToUserTx(ctx, tx, loginHistory, true, user); err != nil {
 				return err
 			}
 		}
@@ -396,6 +404,7 @@ func (pgdb *UserDB) FindUserByEmail(ctx context.Context,
 			tx,
 			FindUserByEmailSql,
 			pgx.NamedArgs{"email": email},
+			false,
 			user)
 	}); err != nil {
 		return nil, err
@@ -415,6 +424,7 @@ func (pgdb *UserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID) (*User,
 			tx,
 			FindUserByApiKeySql,
 			pgx.NamedArgs{"api_key": key},
+			false,
 			user)
 	}); err != nil {
 		return nil, err
@@ -464,7 +474,7 @@ func (pgdb *UserDB) FindUserByID(ctx context.Context, id uuid.UUID) (*User, erro
 }
 
 func (pgdb *UserDB) findUserByIDTx(ctx context.Context, tx pgx.Tx, user *User) error {
-	return pgdb.findUserTx(ctx, tx, FindUserByIdSql, pgx.NamedArgs{"id": user.ID}, user)
+	return pgdb.findUserTx(ctx, tx, FindUserByIdSql, pgx.NamedArgs{"id": user.ID}, false, user)
 }
 
 // Helper function used by various FindUser methods. Converts a db row to an AuthUser
@@ -472,6 +482,7 @@ func (pgdb *UserDB) findUserTx(ctx context.Context,
 	tx pgx.Tx,
 	sql string,
 	sqlParams pgx.NamedArgs,
+	admin bool,
 	user *User) error {
 
 	// if err := tx.QueryRow(ctx, sql, sqlParams).Scan(&user.ID,
@@ -491,7 +502,7 @@ func (pgdb *UserDB) findUserTx(ctx context.Context,
 	}
 
 	// a single user doesnt need admin-level info, so we pass false for the admin flag.
-	if err := pgdb.addToUserTx(ctx, tx, false, user); err != nil {
+	if err := pgdb.addToUserTx(ctx, tx, 1, admin, user); err != nil {
 		return err
 	}
 
@@ -505,21 +516,20 @@ func (pgdb *UserDB) findUserTx(ctx context.Context,
 // admins probably want all the info, regular users do not.
 func (pgdb *UserDB) addToUserTx(ctx context.Context,
 	tx pgx.Tx,
+	loginHistory int,
 	admin bool,
 	user *User) error {
 
-	if err := pgdb.addGroupsToUserTx(ctx, tx, user); err != nil {
+	if err := pgdb.addGroupsToUserTx(ctx, tx, admin, user); err != nil {
 		return err
 	}
 
-	if admin {
-		if _, err := pgdb.addClientInfoToUserTx(ctx, tx, user); err != nil {
-			return err
-		}
+	if err := pgdb.addClientInfoToUserTx(ctx, tx, loginHistory, admin, user); err != nil {
+		return err
+	}
 
-		if err := pgdb.addAuthProvidersToUserTx(ctx, tx, user); err != nil {
-			return err
-		}
+	if err := pgdb.addAuthProvidersToUserTx(ctx, tx, admin, user); err != nil {
+		return err
 	}
 
 	// err = pgdb.AddApiKeysToUser(ctx, tx, authUser)
@@ -530,7 +540,7 @@ func (pgdb *UserDB) addToUserTx(ctx context.Context,
 	return nil
 }
 
-func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, user *User) error {
+func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, admin bool, user *User) error {
 	rows, err := tx.Query(ctx, UserAuthProvidersSql, pgx.NamedArgs{"id": user.ID})
 
 	if err != nil {
@@ -539,19 +549,24 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, use
 
 	defer rows.Close()
 
+	var providerID uuid.UUID
 	user.Providers = make([]*AuthProvider, 0, 10)
 
 	for rows.Next() {
-		var provider AuthProvider
+		provider := &AuthProvider{}
 
 		if err := rows.Scan(
-			&provider.ID,
+			&providerID,
 			&provider.Name,
 			&provider.UpdatedAt); err != nil {
 			return fmt.Errorf("user roles not found: %v", err)
 		}
 
-		user.Providers = append(user.Providers, &provider)
+		if !admin {
+			provider.ID = providerID
+		}
+
+		user.Providers = append(user.Providers, provider)
 	}
 
 	log.Debug().Msgf("added auth providers to user %s, count %d", user.ID, len(user.Providers))
@@ -589,17 +604,25 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, use
 
 func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 	tx pgx.Tx,
-
+	admin bool,
 	user *User) error {
 
-	err := pgdb.rbacTx(ctx,
+	var err error
+	groups, roles, permissions, err := pgdb.rbacTx(ctx,
 		tx,
 		UserGroupsSql,
 		pgx.NamedArgs{"id": user.ID},
-		user.Groups,
-		user.Roles,
-		user.Permissions)
-	return err
+		admin)
+
+	if err != nil {
+		return err
+	}
+
+	user.Groups = groups
+	user.Roles = roles
+	user.Permissions = permissions
+
+	return nil
 }
 
 // Get the groups for a specific user by their user ID.
@@ -638,42 +661,61 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 
 func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 	tx pgx.Tx,
-	user *User) (*client.ClientInfo, error) {
+	loginHistory int,
+	admin bool,
+	user *User) error {
 
-	clientInfo := &client.ClientInfo{}
-
-	if err := tx.QueryRow(ctx,
-		LastLoginSql,
-		pgx.NamedArgs{"id": user.ID}).Scan(
-		&clientInfo.ID,
-		&clientInfo.ClientIP,
-		&clientInfo.UserAgent,
-		&clientInfo.Region,
-		&clientInfo.City,
-		&clientInfo.Country,
-		&clientInfo.Timezone,
-		&clientInfo.CreatedAt,
-		&clientInfo.UpdatedAt,
-	); err != nil {
-		return nil, fmt.Errorf("last login not found: %v", err)
+	if loginHistory <= 0 {
+		loginHistory = 1
 	}
 
-	user.ClientInfo = clientInfo
+	rows, err := tx.Query(ctx,
+		LastLoginSql,
+		pgx.NamedArgs{"id": user.ID, "limit": loginHistory})
 
-	return clientInfo, nil
+	if err != nil {
+		return fmt.Errorf("last login not found: %v", err)
+	}
+
+	defer rows.Close()
+
+	user.Logins = make([]*client.ClientInfo, 0, loginHistory)
+
+	// Collect the client info from the rows
+	for rows.Next() {
+		clientInfo := &client.ClientInfo{}
+		if err := rows.Scan(
+			&clientInfo.ID,
+			&clientInfo.ClientIP,
+			&clientInfo.UserAgent,
+			&clientInfo.Region,
+			&clientInfo.City,
+			&clientInfo.Country,
+			&clientInfo.Timezone,
+			&clientInfo.Latitude,
+			&clientInfo.Longitude,
+			&clientInfo.CreatedAt,
+			&clientInfo.UpdatedAt,
+		); err != nil {
+			return fmt.Errorf("last login not found: %v", err)
+		}
+		user.Logins = append(user.Logins, clientInfo)
+	}
+
+	return nil
 }
 
-func (pgdb *UserDB) Rbac(ctx context.Context) ([]*RBACGroup, []*RBACRole, []*RBACPermission, error) {
+func (pgdb *UserDB) Rbac(ctx context.Context, admin bool) ([]*RBACGroup, []*RBACRole, []*RBACPermission, error) {
 
-	groups := make([]*RBACGroup, 0, 10)
-	roles := make([]*RBACRole, 0, 10)
-	permissions := make([]*RBACPermission, 0, 10)
+	var groups []*RBACGroup
+	var roles []*RBACRole
+	var permissions []*RBACPermission
 
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		err = pgdb.rbacTx(ctx, tx, GroupsSql, pgx.NamedArgs{}, groups, roles, permissions)
+		groups, roles, permissions, err = pgdb.rbacTx(ctx, tx, GroupsSql, pgx.NamedArgs{}, admin)
 		return err
 	}); err != nil {
 		return nil, nil, nil, err
@@ -686,14 +728,12 @@ func (pgdb *UserDB) rbacTx(ctx context.Context,
 	tx pgx.Tx,
 	sql string,
 	params pgx.NamedArgs,
-	groups []*RBACGroup,
-	roles []*RBACRole,
-	permissions []*RBACPermission) (err error) {
+	admin bool) ([]*RBACGroup, []*RBACRole, []*RBACPermission, error) {
 
 	rows, err := tx.Query(ctx, sql, params)
 
 	if err != nil {
-		return fmt.Errorf("user roles not found")
+		return nil, nil, nil, fmt.Errorf("user roles not found")
 	}
 
 	defer rows.Close()
@@ -704,6 +744,10 @@ func (pgdb *UserDB) rbacTx(ctx context.Context,
 	var role string
 	var permissionID uuid.UUID
 	var permission string
+
+	groups := make([]*RBACGroup, 0, 10)
+	roles := make([]*RBACRole, 0, 10)
+	permissions := make([]*RBACPermission, 0, 10)
 
 	groupMap := make(map[uuid.UUID]*RBACGroup)
 	roleMap := make(map[uuid.UUID]*RBACRole)
@@ -717,23 +761,32 @@ func (pgdb *UserDB) rbacTx(ctx context.Context,
 			&role,
 			&permissionID,
 			&permission); err != nil {
-			return fmt.Errorf("user roles not found: %v", err)
+			return nil, nil, nil, fmt.Errorf("user roles not found: %v", err)
 		}
 
 		if _, ok := groupMap[groupID]; !ok {
-			group := &RBACGroup{ID: groupID, Name: group} //, Roles: make([]*RBACRole, 0, 10)}
+			group := &RBACGroup{Name: group} //, Roles: make([]*RBACRole, 0, 10)}
+			if admin {
+				group.ID = groupID
+			}
 			groupMap[groupID] = group
 			groups = append(groups, group)
 		}
 
 		if _, ok := roleMap[roleID]; !ok {
-			role := &RBACRole{ID: roleID, Name: role} //Permissions: make([]*RBACPermission, 0, 10)}
+			role := &RBACRole{Name: role} //Permissions: make([]*RBACPermission, 0, 10)}
+			if admin {
+				role.ID = roleID
+			}
 			roleMap[roleID] = role
 			roles = append(roles, role)
 		}
 
 		if _, ok := permissionMap[permissionID]; !ok {
-			permission := &RBACPermission{ID: permissionID, Name: permission}
+			permission := &RBACPermission{Name: permission}
+			if admin {
+				permission.ID = permissionID
+			}
 			permissionMap[permissionID] = permission
 			permissions = append(permissions, permission)
 		}
@@ -745,7 +798,7 @@ func (pgdb *UserDB) rbacTx(ctx context.Context,
 		//roleMap[roleID].Permissions = append(roleMap[roleID].Permissions, permissionMap[permissionID])
 	}
 
-	return nil
+	return groups, roles, permissions, nil
 }
 
 // func (pgdb *UserDB) Roles(ctx context.Context) ([]*RBACRole, error) {
@@ -1061,8 +1114,8 @@ func (pgdb *UserDB) CreateUserFromSignup(ctx context.Context,
 		user.PictureUrl,
 		false,
 		"edb",
-		false,
-		location)
+		location,
+		false)
 }
 
 // Gets the user info from the database and auto creates user if
@@ -1072,7 +1125,7 @@ func (pgdb *UserDB) CreateUserFromOAuth2(ctx context.Context,
 	name string,
 	pictureUrl *web.CustomURL,
 	authProvider string,
-	location *client.ClientInfo) (*User, error) {
+	clientInfo *client.ClientInfo) (*User, error) {
 	//authUser, err := pgdb.FindUserByEmail(email)
 
 	//if err == nil {
@@ -1082,7 +1135,7 @@ func (pgdb *UserDB) CreateUserFromOAuth2(ctx context.Context,
 	log.Debug().Msgf("create user from oauth2 %s %s %s", email, name, pictureUrl)
 
 	// user does not exist so create. We trust oauth2 so run in admin mode to bypass locked check and set email as verified
-	return pgdb.CreateUser(ctx, email, name, pictureUrl, true, authProvider, true, location)
+	return pgdb.CreateUser(ctx, email, name, pictureUrl, true, authProvider, clientInfo, false)
 
 }
 
@@ -1145,8 +1198,8 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 	pictureUrl *web.CustomURL,
 	emailIsVerified bool,
 	authProvider string,
-	adminMode bool,
-	client *client.ClientInfo) (*User, error) {
+	client *client.ClientInfo,
+	admin bool) (*User, error) {
 
 	// if err := CheckPassword(password); err != nil {
 	// 	return nil, err
@@ -1211,6 +1264,8 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 				"city":       client.City,
 				"country":    client.Country,
 				"timezone":   client.Timezone,
+				"latitude":   client.Latitude,
+				"longitude":  client.Longitude,
 			},
 		); err != nil {
 			return err
@@ -1226,12 +1281,12 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 			}
 
 			// Give user standard role and ability to login
-			if err := pgdb.setUserGroupTx(ctx, tx, authUser, group.ID, true); err != nil {
+			if err := pgdb.setUserGroupTx(ctx, tx, authUser, group.ID, admin); err != nil {
 				log.Debug().Msgf("error adding user to group %s %v", email, err)
 				return err
 			}
 
-			if err := pgdb.createApiKeyForUserTx(ctx, tx, authUser, true); err != nil {
+			if err := pgdb.createApiKeyForUserTx(ctx, tx, authUser, admin); err != nil {
 				return err
 			}
 
@@ -1239,7 +1294,7 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 		}
 
 		// add a users groups etc
-		return pgdb.addToUserTx(ctx, tx, true, authUser)
+		return pgdb.addToUserTx(ctx, tx, 1, admin, authUser)
 
 	}); err != nil {
 		return nil, err

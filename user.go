@@ -34,7 +34,7 @@ type (
 	User struct {
 		EmailVerifiedAt *time.Time             `json:"-"`
 		Email           *webforms.EmailAddress `json:"email,omitempty"`
-		ClientInfo      *client.ClientInfo     `json:"client,omitempty"`
+		Logins          []*client.ClientInfo   `json:"logins,omitempty"`
 		PictureUrl      *web.CustomURL         `json:"pictureUrl,omitempty"`
 		HashedPassword  string                 `json:"-"`
 		sysdb.UUIDEntity

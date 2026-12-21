@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
+	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web"
 
@@ -13,9 +15,9 @@ import (
 )
 
 type SessionInfo struct {
+	sysdb.UUIDEntity
 	AuthUser  *users.User `json:"user"`
-	CreatedAt string      `json:"createdAt"`
-	ExpiresAt string      `json:"expiresAt"`
+	ExpiresAt time.Time   `json:"expires"`
 	CsrfToken string      `json:"csrfToken,omitempty"`
 	IsValid   bool        `json:"valid"`
 }
@@ -73,11 +75,21 @@ func ReadSessionInfo(c *gin.Context, session sessions.Session) (*SessionInfo, er
 	}
 
 	createdAt, _ := session.Get(web.SessionCreatedAt).(string)
-	expires, _ := session.Get(web.SessionExpiresAt).(string)
+	expiresAt, _ := session.Get(web.SessionExpiresAt).(string)
 	csrfToken, _ := session.Get(web.SessionCsrfToken).(string)
 
+	created, err := time.Parse(time.RFC3339, createdAt)
+	if err != nil {
+		return nil, err
+	}
+
+	expires, err := time.Parse(time.RFC3339, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+
 	return &SessionInfo{AuthUser: &user,
-			CreatedAt: createdAt,
+			CreatedAt: created,
 			ExpiresAt: expires,
 			CsrfToken: csrfToken},
 		nil
