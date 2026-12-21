@@ -58,7 +58,7 @@ type (
 	}
 
 	Rule struct {
-		Permissions collections.Set[web.Permission]
+		Permissions collections.Set[string]
 		Path        string
 	}
 
@@ -140,13 +140,13 @@ func NewRuleEngine(filename string) (*RuleEngine, error) {
 				// which types of tokens are accepted for this rule
 				for _, t := range m.Tokens {
 
-					permissions := collections.NewSet[web.Permission]()
+					permissions := collections.NewSet[string]()
 
 					// we must add the wildcard version of all permissions
 					// so we will match to users with wildcard permissions as well
 					for _, perm := range t.Permissions {
-						permissions.Add(web.Permission(perm.String()))
-						permissions.Add(web.Permission(perm.Wildcard().String()))
+						permissions.Add(perm.String())
+						permissions.Add(perm.Wildcard().String())
 					}
 
 					if isExact {
@@ -182,7 +182,7 @@ func NewRuleEngine(filename string) (*RuleEngine, error) {
 func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 	tokenType string,
 	audience jwt.ClaimStrings,
-	path string) (collections.Set[web.Permission], error) {
+	path string) (collections.Set[string], error) {
 	log.Debug().Msgf("GetWildCardRoles: method=%s, tokenType=%s, path=%s", method, tokenType, path)
 
 	key := makeWildcardRuleKey(method, tokenType, audience)
@@ -222,7 +222,7 @@ func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 // it returns an error.
 func (re *RuleEngine) getPermissionsFromExactPath(path string,
 	method MethodType,
-	authUserClaims *users.AuthUserJWTClaims) (collections.Set[web.Permission], error) {
+	authUserClaims *users.AuthUserJWTClaims) (collections.Set[string], error) {
 
 	log.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, authUserClaims.Type, path)
 
@@ -240,7 +240,7 @@ func (re *RuleEngine) getPermissionsFromExactPath(path string,
 
 func (re *RuleEngine) GetRoutePermissions(path string,
 	method MethodType,
-	authUserClaims *users.AuthUserJWTClaims) (collections.Set[web.Permission], error) {
+	authUserClaims *users.AuthUserJWTClaims) (collections.Set[string], error) {
 
 	path = normalizePath(path)
 

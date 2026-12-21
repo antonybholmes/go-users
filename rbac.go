@@ -7,7 +7,6 @@ import (
 
 	"github.com/antonybholmes/go-sys/collections"
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-web"
 )
 
 type (
@@ -43,7 +42,7 @@ type (
 		Roles []*RBACRole `json:"roles,omitempty,omitzero"`
 	}
 
-	RBACResults struct {
+	AccessControl struct {
 		Groups      []*RBACGroup      `json:"groups,omitempty,omitzero"`
 		Roles       []*RBACRole       `json:"roles,omitempty,omitzero"`
 		Permissions []*RBACPermission `json:"permissions,omitempty,omitzero"`
@@ -58,8 +57,8 @@ const (
 	//RoleWebLogin = "login::web:login"
 	//RoleRdfRead  = "rdf:read:*"
 
-	AdminPermission    web.Permission = "*:*"
-	WebLoginPermission web.Permission = "web:login"
+	AdminPermission    = "*:*"
+	WebLoginPermission = "web:login"
 
 	GroupUser  = "users"
 	GroupAdmin = "admins"
@@ -70,25 +69,25 @@ const (
 // userHasPermission checks if any of the user's groups have a permission that satisfies the given function.
 // The function f should return true if the permission matches the desired criteria. It will return true
 // if any permission satisfies the function.
-func userHasPermission(user *User, f func(permission web.Permission) bool) bool {
-	if user == nil {
+func userHasPermission(ac *AccessControl, f func(permission string) bool) bool {
+	if ac == nil {
 		return false
 	}
 
 	// If user has direct permissions, check them first.
-	if len(user.Permissions) != 0 {
-		for _, p := range user.Permissions {
-			if f(web.Permission(p.Name)) {
+	if len(ac.Permissions) != 0 {
+		for _, p := range ac.Permissions {
+			if f(p.Name) {
 				return true
 			}
 		}
 	}
 
 	// Next, check the user's roles for the permission.
-	if len(user.Roles) != 0 {
-		for _, r := range user.Roles {
+	if len(ac.Roles) != 0 {
+		for _, r := range ac.Roles {
 			for _, p := range r.Permissions {
-				if f(web.Permission(p.Name)) {
+				if f(p.Name) {
 					return true
 				}
 			}
@@ -96,12 +95,12 @@ func userHasPermission(user *User, f func(permission web.Permission) bool) bool 
 	}
 
 	// Finally, check the user's groups for the permission.
-	if len(user.Groups) != 0 {
-		for _, g := range user.Groups {
+	if len(ac.Groups) != 0 {
+		for _, g := range ac.Groups {
 			for _, r := range g.Roles {
 				for _, p := range r.Permissions {
 					// of the form resource:action
-					if f(web.Permission(p.Name)) {
+					if f(p.Name) {
 						return true
 					}
 				}
@@ -112,14 +111,14 @@ func userHasPermission(user *User, f func(permission web.Permission) bool) bool 
 	return false
 }
 
-func UserIsSuper(user *User) bool {
-	return userHasPermission(user, func(permission web.Permission) bool {
+func UserIsSuper(ac *AccessControl) bool {
+	return userHasPermission(ac, func(permission string) bool {
 		return permission == AdminPermission
 	})
 }
 
-func UserHasWebLoginPermission(user *User) bool {
-	return userHasPermission(user, func(permission web.Permission) bool {
+func UserHasWebLoginPermission(ac *AccessControl) bool {
+	return userHasPermission(ac, func(permission string) bool {
 		return permission == WebLoginPermission
 	})
 }
@@ -203,54 +202,55 @@ func FlattenRoles(roles []*RBACRole) string {
 // }
 
 // Get a sorted list of unique permissions from a list of roles
-func RolesToPermissions(roles []*RBACRole) []web.Permission {
-	permissionSet := collections.NewSet[web.Permission]()
+func RolesToPermissions(roles []*RBACRole) []string {
+	permissionSet := collections.NewSet[string]()
 
 	for _, rp := range roles {
 		for _, p := range rp.Permissions {
-			permissionSet.Add(web.Permission(p.Name))
+			permissionSet.Add(p.Name)
 		}
 	}
 
 	return collections.SortedKeys(permissionSet)
 }
 
-// Returns the unique permissions for a given user object as a sorted slice of strings.
-// This function is not database related and only inspects the user's in-memory group and role data.
-func UserPermissions(user *User) []web.Permission {
-	if user == nil {
+// Returns the unique permission strings for a given user object as a sorted slice of strings.
+// This function is typically used when converting between internal permissions and
+// external representation such as strings in a jwt.
+func UserPermissions(ac *AccessControl) []string {
+	if ac == nil {
 		return nil
 	}
 
-	if len(user.Permissions) != 0 {
-		permissions := collections.NewSet[web.Permission]()
+	if len(ac.Permissions) != 0 {
+		permissions := collections.NewSet[string]()
 
-		for _, p := range user.Permissions {
-			permissions.Add(web.Permission(p.Name))
+		for _, p := range ac.Permissions {
+			permissions.Add(p.Name)
 		}
 
 		return collections.SortedKeys(permissions)
 	}
 
-	if len(user.Roles) != 0 {
-		permissions := collections.NewSet[web.Permission]()
+	if len(ac.Roles) != 0 {
+		permissions := collections.NewSet[string]()
 
-		for _, r := range user.Roles {
+		for _, r := range ac.Roles {
 			for _, p := range r.Permissions {
-				permissions.Add(web.Permission(p.Name))
+				permissions.Add(p.Name)
 			}
 		}
 
 		return collections.SortedKeys(permissions)
 	}
 
-	if len(user.Groups) != 0 {
-		permissions := collections.NewSet[web.Permission]()
+	if len(ac.Groups) != 0 {
+		permissions := collections.NewSet[string]()
 
-		for _, g := range user.Groups {
+		for _, g := range ac.Groups {
 			for _, r := range g.Roles {
 				for _, p := range r.Permissions {
-					permissions.Add(web.Permission(p.Name))
+					permissions.Add(p.Name)
 				}
 			}
 		}
@@ -264,11 +264,11 @@ func UserPermissions(user *User) []web.Permission {
 // HasAdminPermission checks if the given permissions slice contains the admin permission.
 // Primarily for use with permissions in a jwt as a quick check for admin access and
 // does not check the user's roles or groups directly.
-func HasAdminPermission(permissions []web.Permission) bool {
+func HasAdminPermission(permissions []string) bool {
 	return slices.Contains(permissions, AdminPermission)
 }
 
 // HasPermission checks if the given permissions slice contains the specified permission.
-func HasWebLoginPermission(permissions []web.Permission) bool {
+func HasWebLoginPermission(permissions []string) bool {
 	return slices.Contains(permissions, WebLoginPermission)
 }

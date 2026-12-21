@@ -36,7 +36,7 @@ type (
 		Url                string                 `json:"url,omitempty"`
 		Type               string                 `json:"typ"`
 		Scope              []string               `json:"sco,omitempty"`
-		Permissions        []web.Permission       `json:"per,omitempty"`
+		Permissions        []string               `json:"per,omitempty"`
 		PermissionsVersion int                    `json:"pev,omitempty"`
 	}
 
@@ -161,7 +161,9 @@ func ParseToken(c *gin.Context) (string, error) {
 // }
 
 func makeDefaultClaimsWithTTL(sub uuid.UUID, aud jwt.ClaimStrings, ttl time.Duration) jwt.RegisteredClaims {
-	return jwt.RegisteredClaims{Subject: sub.String(), Audience: aud, ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl))}
+	return jwt.RegisteredClaims{Subject: sub.String(),
+		Audience:  aud,
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl))}
 }
 
 func NewTokenCreator(tokenSigner TokenSigner) *TokenCreator {
@@ -196,12 +198,14 @@ func (tc *TokenCreator) RefreshToken(c *gin.Context, user *User, audience jwt.Cl
 // }
 
 func (tc *TokenCreator) AccessToken(c *gin.Context,
-	user *User,
+	userID uuid.UUID,
+	email *webforms.EmailAddress,
+	ac *AccessControl,
 	audience jwt.ClaimStrings) (string, error) {
 
-	permissions := UserPermissions(user)
+	permissions := UserPermissions(ac)
 
-	return tc.AccessTokenUsingPermissions(c, user.ID, user.Email, audience, permissions)
+	return tc.AccessTokenUsingPermissions(c, userID, email, audience, permissions)
 }
 
 // If we are creating a new access token using the permissions of the current
@@ -210,7 +214,7 @@ func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 	userId uuid.UUID,
 	email *webforms.EmailAddress,
 	audience jwt.ClaimStrings,
-	permissions []web.Permission) (string, error) {
+	permissions []string) (string, error) {
 
 	claims := AuthUserJWTClaims{
 		Email:            email,
@@ -222,15 +226,16 @@ func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 }
 
 func (tc *TokenCreator) UpdateToken(c *gin.Context,
-	user *User,
+	userID uuid.UUID,
+	ac *AccessControl,
 	audience jwt.ClaimStrings) (string, error) {
 
-	permissions := UserPermissions(user)
+	permissions := UserPermissions(ac)
 
 	claims := AuthUserJWTClaims{
 		Type:             TokenTypeUpdate,
 		Permissions:      permissions,
-		RegisteredClaims: makeDefaultClaimsWithTTL(user.ID, audience, auth.Ttl1Min)}
+		RegisteredClaims: makeDefaultClaimsWithTTL(userID, audience, auth.Ttl1Min)}
 
 	return tc.tokenSigner.Sign(claims)
 }

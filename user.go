@@ -38,12 +38,13 @@ type (
 		PictureUrl      *web.CustomURL         `json:"pictureUrl,omitempty"`
 		HashedPassword  string                 `json:"-"`
 		sysdb.UUIDEntity
-		Groups      []*RBACGroup      `json:"groups,omitempty,omitzero"`
-		Roles       []*RBACRole       `json:"roles,omitempty,omitzero"`
-		Permissions []*RBACPermission `json:"permissions,omitempty,omitzero"`
-		Providers   []*AuthProvider   `json:"providers,omitempty,omitzero"`
-		ApiKeys     []uuid.UUID       `json:"apiKeys,omitempty,omitzero"`
-		IsLocked    bool              `json:"isLocked,omitempty"`
+		AccessControl *AccessControl `json:"access,omitempty"`
+		//Groups      []*RBACGroup      `json:"groups,omitempty,omitzero"`
+		//Roles       []*RBACRole       `json:"roles,omitempty,omitzero"`
+		//Permissions []*RBACPermission `json:"permissions,omitempty,omitzero"`
+		Providers []*AuthProvider `json:"providers,omitempty,omitzero"`
+		ApiKeys   []uuid.UUID     `json:"apiKeys,omitempty,omitzero"`
+		IsLocked  bool            `json:"isLocked,omitempty"`
 	}
 )
 

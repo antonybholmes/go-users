@@ -30,9 +30,10 @@ type (
 		c           *gin.Context
 		Email       *webforms.EmailAddress
 		UserBodyReq *users.UserBodyReq
-		AuthUser    *users.User
-		Claims      *users.AuthUserJWTClaims
-		Page        *sysdb.RecordPage
+		User        *users.User
+
+		Claims *users.AuthUserJWTClaims
+		Page   *sysdb.RecordPage
 		//Timezone    *time.Location
 		ClientInfo *client.ClientInfo
 
@@ -178,7 +179,7 @@ func (v *Validator) LoadAuthUserFromBodyID(userDB users.UserDB) *Validator {
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
 	} else {
-		v.AuthUser = authUser
+		v.User = authUser
 	}
 
 	return v
@@ -196,7 +197,7 @@ func (v *Validator) LoadAuthUserFromEmail(userDB *users.UserDB) *Validator {
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
 	} else {
-		v.AuthUser = authUser
+		v.User = authUser
 	}
 
 	return v
@@ -240,7 +241,7 @@ func (v *Validator) LoadAuthUserFromSession() *Validator {
 		//v.CheckIsValidRefreshToken()
 	}
 
-	v.AuthUser = sessionData.AuthUser
+	v.User = sessionData.User
 
 	return v
 }
@@ -250,7 +251,7 @@ func (v *Validator) AuthUserIsLoaded() *Validator {
 		return v
 	}
 
-	if v.AuthUser == nil {
+	if v.User == nil {
 		v.Err = users.NewAccountError("no auth user")
 	}
 
@@ -264,7 +265,7 @@ func (v *Validator) UserHasVerifiedEmailAddress() *Validator {
 		return v
 	}
 
-	if v.AuthUser.EmailVerifiedAt == nil {
+	if v.User.EmailVerifiedAt == nil {
 		v.Err = users.NewAccountError("email address not verified")
 	}
 
@@ -312,18 +313,56 @@ func (v *Validator) LoadAuthUserFromToken(userDB *users.UserDB) *Validator {
 		return v
 	}
 
-	authUser, err := userDB.FindUserByID(v.c.Request.Context(), userId)
+	user, err := userDB.FindUserByID(v.c.Request.Context(), userId)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
 	} else {
-		v.AuthUser = authUser
+		v.User = user
 	}
 
 	return v
 }
 
-func (v *Validator) LoadUserFromToken() *Validator {
+// AddAccessControlToUser adds access control information to the user.
+func (v *Validator) AddAccessControlToUser(userDB *users.UserDB) *Validator {
+	if v.Err != nil {
+		return v
+	}
+
+	if v.User == nil {
+		v.Err = users.NewAccountError("no auth user")
+		return v
+	}
+
+	// Populate user with access control information.
+	if err := userDB.AddAccessControlToUser(v.c.Request.Context(), false, v.User); err != nil {
+		v.Err = err
+	}
+
+	return v
+}
+
+// AddLoginHistory adds login history information to the user.
+func (v *Validator) AddLoginHistoryToUser(userDB *users.UserDB, loginHistory int) *Validator {
+	if v.Err != nil {
+		return v
+	}
+
+	if v.User == nil {
+		v.Err = users.NewAccountError("no auth user")
+		return v
+	}
+
+	if err := userDB.AddLoginHistoryToUser(v.c.Request.Context(), loginHistory, false, v.User); err != nil {
+		v.Err = err
+	}
+
+	return v
+}
+
+// LoadBasicUserFromToken loads a minimal user object from the token claims, including ID and Email.
+func (v *Validator) LoadBasicUserFromToken() *Validator {
 	v.LoadTokenClaims()
 
 	if v.Err != nil {
@@ -337,7 +376,7 @@ func (v *Validator) LoadUserFromToken() *Validator {
 		return v
 	}
 
-	v.AuthUser = &users.User{ID: userId}
+	v.User = &users.User{ID: userId, Email: v.Claims.Email}
 
 	return v
 }
@@ -459,7 +498,7 @@ func (v *Validator) LoadAuthUserFromID(userDB *users.UserDB) *Validator {
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
 	} else {
-		v.AuthUser = authUser
+		v.User = authUser
 	}
 
 	return v

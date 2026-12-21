@@ -16,7 +16,7 @@ import (
 
 type SessionInfo struct {
 	sysdb.UUIDEntity
-	AuthUser  *users.User `json:"user"`
+	User      *users.User `json:"user"`
 	ExpiresAt time.Time   `json:"expires"`
 	CsrfToken string      `json:"csrfToken,omitempty"`
 	//IsValid   bool        `json:"valid"`
@@ -53,7 +53,7 @@ func SessionIsValidMiddleware() gin.HandlerFunc {
 		}
 
 		// Set user to the session data in the context
-		c.Set("user", sessData.AuthUser)
+		c.Set("user", sessData.User)
 
 		c.Next()
 	}
@@ -88,7 +88,7 @@ func ReadSessionInfo(c *gin.Context, session sessions.Session) (*SessionInfo, er
 		return nil, err
 	}
 
-	return &SessionInfo{AuthUser: &user,
+	return &SessionInfo{User: &user,
 			CreatedAt: created,
 			ExpiresAt: expires,
 			CsrfToken: csrfToken},
