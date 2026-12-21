@@ -184,7 +184,7 @@ const (
 			@longitude
 		)`
 
-	LastLoginSql = `SELECT
+	LoginHistorySql = `SELECT
 			id,
 			client_ip,
 			user_agent,
@@ -280,8 +280,7 @@ const (
 
 	UserAuthProvidersSql = `SELECT
 			ap.id as id,
-			ap.name as name,
-			uap.updated_at as updated_at
+			ap.name as name
 		FROM user_auth_providers uap
 		JOIN auth_providers ap ON uap.auth_provider_id = ap.id
 		WHERE uap.user_id = @id::uuid`
@@ -557,12 +556,11 @@ func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, adm
 
 		if err := rows.Scan(
 			&providerID,
-			&provider.Name,
-			&provider.UpdatedAt); err != nil {
+			&provider.Name); err != nil {
 			return fmt.Errorf("user roles not found: %v", err)
 		}
 
-		if !admin {
+		if admin {
 			provider.ID = providerID
 		}
 
@@ -670,7 +668,7 @@ func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 	}
 
 	rows, err := tx.Query(ctx,
-		LastLoginSql,
+		LoginHistorySql,
 		pgx.NamedArgs{"id": user.ID, "limit": loginHistory})
 
 	if err != nil {
@@ -681,11 +679,12 @@ func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 
 	user.Logins = make([]*client.ClientInfo, 0, loginHistory)
 
+	var id uuid.UUID
 	// Collect the client info from the rows
 	for rows.Next() {
 		clientInfo := &client.ClientInfo{}
 		if err := rows.Scan(
-			&clientInfo.ID,
+			&id,
 			&clientInfo.ClientIP,
 			&clientInfo.UserAgent,
 			&clientInfo.Region,
@@ -699,6 +698,11 @@ func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 		); err != nil {
 			return fmt.Errorf("last login not found: %v", err)
 		}
+
+		if admin {
+			clientInfo.ID = id
+		}
+
 		user.Logins = append(user.Logins, clientInfo)
 	}
 
