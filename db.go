@@ -513,7 +513,7 @@ func (pgdb *UserDB) addToUserTx(ctx context.Context,
 	}
 
 	if admin {
-		if err := pgdb.addClientInfoToUserTx(ctx, tx, user); err != nil {
+		if _, err := pgdb.addClientInfoToUserTx(ctx, tx, user); err != nil {
 			return err
 		}
 
@@ -638,27 +638,29 @@ func (pgdb *UserDB) addGroupsToUserTx(ctx context.Context,
 
 func (pgdb *UserDB) addClientInfoToUserTx(ctx context.Context,
 	tx pgx.Tx,
-	user *User) error {
+	user *User) (*client.ClientInfo, error) {
 
-	user.ClientInfo = &client.ClientInfo{}
+	clientInfo := &client.ClientInfo{}
 
 	if err := tx.QueryRow(ctx,
 		LastLoginSql,
 		pgx.NamedArgs{"id": user.ID}).Scan(
-		&user.ClientInfo.ID,
-		&user.ClientInfo.ClientIP,
-		&user.ClientInfo.UserAgent,
-		&user.ClientInfo.Region,
-		&user.ClientInfo.City,
-		&user.ClientInfo.Country,
-		&user.ClientInfo.Timezone,
-		&user.ClientInfo.CreatedAt,
-		&user.ClientInfo.UpdatedAt,
+		&clientInfo.ID,
+		&clientInfo.ClientIP,
+		&clientInfo.UserAgent,
+		&clientInfo.Region,
+		&clientInfo.City,
+		&clientInfo.Country,
+		&clientInfo.Timezone,
+		&clientInfo.CreatedAt,
+		&clientInfo.UpdatedAt,
 	); err != nil {
-		return fmt.Errorf("last login not found: %v", err)
+		return nil, fmt.Errorf("last login not found: %v", err)
 	}
 
-	return nil
+	user.ClientInfo = clientInfo
+
+	return clientInfo, nil
 }
 
 func (pgdb *UserDB) Rbac(ctx context.Context) ([]*RBACGroup, []*RBACRole, []*RBACPermission, error) {

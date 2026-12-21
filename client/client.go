@@ -3,6 +3,8 @@ package client
 import (
 	"net/netip"
 
+	"uuid"
+
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/gin-gonic/gin"
 )
@@ -18,6 +20,7 @@ type (
 
 func NewClientInfo(c *gin.Context) (*ClientInfo, error) {
 	client := &ClientInfo{
+		ID:        uuid.NewV7(),
 		Timezone:  NoTimezone(),
 		ClientIP:  netip.IPv4Unspecified(),
 		UserAgent: c.Request.UserAgent(),
