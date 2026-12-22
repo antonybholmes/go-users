@@ -368,11 +368,11 @@ func (pgdb *UserDB) AdminUserList(ctx context.Context,
 			// For admin user mode, add access control information to the user
 			// For regular users we do not and instead they must separately
 			// request access control information if needed
-			if err = pgdb.addAccessControlToUserTx(ctx, tx, true, user); err != nil {
+			if err = pgdb.AddAccessControlToUserTx(ctx, tx, true, user); err != nil {
 				return err
 			}
 
-			if err := pgdb.addLoginHistoryToUserTx(ctx, tx, loginHistory, true, user); err != nil {
+			if err := pgdb.AddLoginHistoryToUserTx(ctx, tx, loginHistory, true, user); err != nil {
 				return err
 			}
 		}
@@ -396,7 +396,7 @@ func (pgdb *UserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	txRun := sysdb.NewTxRun(pgdb.Pool)
 
 	return txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		if err := pgdb.findUserByIDTx(ctx, tx, user); err != nil {
+		if err := pgdb.FindUserByIDTx(ctx, tx, user); err != nil {
 			return err
 		}
 
@@ -410,9 +410,7 @@ func (pgdb *UserDB) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
-func (pgdb *UserDB) FindUserByEmail(ctx context.Context,
-	email *webforms.EmailAddress,
-) (*User, error) {
+func (pgdb *UserDB) FindUserByEmail(ctx context.Context, email *webforms.EmailAddress) (*User, error) {
 	if email == nil || email.Address == "" {
 		return nil, NewAccountError("email is empty")
 	}
@@ -422,11 +420,10 @@ func (pgdb *UserDB) FindUserByEmail(ctx context.Context,
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return pgdb.findUserTx(ctx,
+		return pgdb.FindUserTx(ctx,
 			tx,
 			FindUserByEmailSql,
 			pgx.NamedArgs{"email": email},
-			false,
 			user)
 	}); err != nil {
 		return nil, err
@@ -442,11 +439,10 @@ func (pgdb *UserDB) FindUserByApiKey(ctx context.Context, key uuid.UUID) (*User,
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return pgdb.findUserTx(ctx,
+		return pgdb.FindUserTx(ctx,
 			tx,
 			FindUserByApiKeySql,
 			pgx.NamedArgs{"api_key": key},
-			false,
 			user)
 	}); err != nil {
 		return nil, err
@@ -487,7 +483,7 @@ func (pgdb *UserDB) FindUserByID(ctx context.Context, id uuid.UUID) (*User, erro
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return pgdb.findUserByIDTx(ctx, tx, user)
+		return pgdb.FindUserByIDTx(ctx, tx, user)
 	}); err != nil {
 		return nil, err
 	}
@@ -495,23 +491,21 @@ func (pgdb *UserDB) FindUserByID(ctx context.Context, id uuid.UUID) (*User, erro
 	return user, nil
 }
 
-func (pgdb *UserDB) findUserByIDTx(ctx context.Context,
+func (pgdb *UserDB) FindUserByIDTx(ctx context.Context,
 	tx pgx.Tx,
 	user *User) error {
-	return pgdb.findUserTx(ctx,
+	return pgdb.FindUserTx(ctx,
 		tx,
 		FindUserByIdSql,
 		pgx.NamedArgs{"id": user.ID},
-		false,
 		user)
 }
 
 // Helper function used by various FindUser methods. Converts a db row to an AuthUser
-func (pgdb *UserDB) findUserTx(ctx context.Context,
+func (pgdb *UserDB) FindUserTx(ctx context.Context,
 	tx pgx.Tx,
 	sql string,
 	sqlParams pgx.NamedArgs,
-	admin bool,
 	user *User) error {
 
 	// if err := tx.QueryRow(ctx, sql, sqlParams).Scan(&user.ID,
@@ -569,7 +563,7 @@ func (pgdb *UserDB) findUserTx(ctx context.Context,
 // 	return nil
 // }
 
-func (pgdb *UserDB) addAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, admin bool, user *User) error {
+func (pgdb *UserDB) AddAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, admin bool, user *User) error {
 	rows, err := tx.Query(ctx, UserAuthProvidersSql, pgx.NamedArgs{"id": user.ID})
 
 	if err != nil {
@@ -634,7 +628,7 @@ func (pgdb *UserDB) AddAccessControlToUser(ctx context.Context, admin bool, user
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return pgdb.addAccessControlToUserTx(ctx, tx, admin, user)
+		return pgdb.AddAccessControlToUserTx(ctx, tx, admin, user)
 	}); err != nil {
 		return err
 	}
@@ -643,7 +637,7 @@ func (pgdb *UserDB) AddAccessControlToUser(ctx context.Context, admin bool, user
 }
 
 // Add access control information to a user within a transaction.
-func (pgdb *UserDB) addAccessControlToUserTx(ctx context.Context,
+func (pgdb *UserDB) AddAccessControlToUserTx(ctx context.Context,
 	tx pgx.Tx,
 	admin bool,
 	user *User) error {
@@ -700,7 +694,7 @@ func (pgdb *UserDB) AddLoginHistoryToUser(ctx context.Context, history int, admi
 	txRun := sysdb.NewTxRun(pgdb.Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return pgdb.addLoginHistoryToUserTx(ctx, tx, history, admin, user)
+		return pgdb.AddLoginHistoryToUserTx(ctx, tx, history, admin, user)
 	}); err != nil {
 		return err
 	}
@@ -708,13 +702,13 @@ func (pgdb *UserDB) AddLoginHistoryToUser(ctx context.Context, history int, admi
 	return nil
 }
 
-func (pgdb *UserDB) addLoginHistoryToUserTx(ctx context.Context,
+func (pgdb *UserDB) AddLoginHistoryToUserTx(ctx context.Context,
 	tx pgx.Tx,
 	history int,
 	admin bool,
 	user *User) error {
 
-	logins, err := pgdb.loginHistoryTx(ctx, tx, user.ID, history, admin)
+	logins, err := pgdb.LoginHistoryTx(ctx, tx, user.ID, history, admin)
 	if err != nil {
 		return err
 	}
@@ -734,7 +728,7 @@ func (pgdb *UserDB) LoginHistory(ctx context.Context,
 	var logins []*client.ClientInfo
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		logins, err = pgdb.loginHistoryTx(ctx, tx, userID, history, admin)
+		logins, err = pgdb.LoginHistoryTx(ctx, tx, userID, history, admin)
 		return err
 	}); err != nil {
 		return nil, err
@@ -743,7 +737,7 @@ func (pgdb *UserDB) LoginHistory(ctx context.Context,
 	return logins, nil
 }
 
-func (pgdb *UserDB) loginHistoryTx(ctx context.Context,
+func (pgdb *UserDB) LoginHistoryTx(ctx context.Context,
 	tx pgx.Tx,
 	userID uuid.UUID,
 	history int,
@@ -869,8 +863,6 @@ func (pgdb *UserDB) accessControlTx(ctx context.Context,
 	if err != nil {
 		return nil, fmt.Errorf("user roles not found")
 	}
-
-	log.Debug().Str("sql", sql).Interface("args", args).Msg("Starting access control query")
 
 	defer rows.Close()
 

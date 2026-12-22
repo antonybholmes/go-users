@@ -6,7 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web"
 	"github.com/gin-contrib/sessions"
@@ -15,10 +14,11 @@ import (
 
 type (
 	SessionInfo struct {
-		sysdb.UUIDEntity
-		User      *users.User `json:"user"`
-		ExpiresAt time.Time   `json:"expires"`
-		CsrfToken string      `json:"csrfToken,omitempty"`
+		UserID uuid.UUID `json:"userId"`
+		//sysdb.UUIDEntity
+		//User      *users.User `json:"user"`
+		ExpiresAt time.Time `json:"expires"`
+		CsrfToken string    `json:"csrfToken,omitempty"`
 		//IsValid   bool        `json:"valid"`
 	}
 )

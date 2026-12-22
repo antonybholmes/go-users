@@ -1,4 +1,4 @@
-package cache
+package user
 
 import (
 	"sync"
@@ -54,4 +54,8 @@ func GetUser(userID uuid.UUID) (*users.User, bool) {
 	}
 
 	return item.Value(), true
+}
+
+func DeleteUser(userID uuid.UUID) {
+	Instance().Delete(userID)
 }
