@@ -1,9 +1,8 @@
-package middleware
+package session
 
 import (
 	"net/http"
 
-	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web"
 
 	"github.com/gin-contrib/sessions"
@@ -32,16 +31,16 @@ var (
 func SessionIsValidMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 
-		sessData, err := users.ReadSessionInfo(c)
+		sessData, err := ReadSessionInfo(c)
 
 		if err != nil {
-			web.UnauthorizedResp(c, users.ErrInvalidSession)
+			web.UnauthorizedResp(c, ErrInvalidSession)
 			return
 		}
 
 		// Set user to the session data in the context
-		c.Set(users.SessionKey, sessData)
-		c.Set(users.SessionUserKey, sessData.User)
+		c.Set(SessionKey, sessData)
+		c.Set(SessionUserKey, sessData.User)
 
 		c.Next()
 	}

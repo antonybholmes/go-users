@@ -1,9 +1,10 @@
-package users
+package session
 
 import (
 	"errors"
 	"uuid"
 
+	"github.com/antonybholmes/go-users"
 	webforms "github.com/antonybholmes/go-web/forms"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
@@ -26,10 +27,10 @@ type (
 		Err         error
 		c           *gin.Context
 		Email       *webforms.EmailAddress
-		UserBodyReq *UserBodyReq
-		User        *User
+		UserBodyReq *users.UserBodyReq
+		User        *users.User
 
-		Claims *AuthUserJWTClaims
+		Claims *users.AuthUserJWTClaims
 		Page   *sysdb.RecordPage
 		//Timezone    *time.Location
 		ClientInfo *client.ClientInfo
@@ -85,7 +86,7 @@ func (v *Validator) ParseSignInRequestBody() *Validator {
 	}
 
 	if v.UserBodyReq == nil {
-		var req UserBodyReq
+		var req users.UserBodyReq
 
 		err := v.c.ShouldBindJSON(&req)
 
@@ -165,7 +166,7 @@ func (v *Validator) CheckClientInfo() *Validator {
 	return v
 }
 
-func (v *Validator) LoadAuthUserFromBodyID(userDB UserDB) *Validator {
+func (v *Validator) LoadAuthUserFromBodyID(userDB *users.UserDB) *Validator {
 
 	if v.Err != nil {
 		return v
@@ -174,7 +175,7 @@ func (v *Validator) LoadAuthUserFromBodyID(userDB UserDB) *Validator {
 	authUser, err := userDB.FindUserByID(v.c.Request.Context(), v.UserBodyReq.ID)
 
 	if err != nil {
-		v.Err = ErrUserDoesNotExist
+		v.Err = users.ErrUserDoesNotExist
 	} else {
 		v.User = authUser
 	}
@@ -182,7 +183,7 @@ func (v *Validator) LoadAuthUserFromBodyID(userDB UserDB) *Validator {
 	return v
 }
 
-func (v *Validator) LoadAuthUserFromEmail(userDB *UserDB) *Validator {
+func (v *Validator) LoadAuthUserFromEmail(userDB *users.UserDB) *Validator {
 	v.CheckEmail()
 
 	if v.Err != nil {
@@ -192,7 +193,7 @@ func (v *Validator) LoadAuthUserFromEmail(userDB *UserDB) *Validator {
 	authUser, err := userDB.FindUserByEmail(v.c.Request.Context(), v.Email)
 
 	if err != nil {
-		v.Err = ErrUserDoesNotExist
+		v.Err = users.ErrUserDoesNotExist
 	} else {
 		v.User = authUser
 	}
@@ -247,7 +248,7 @@ func (v *Validator) AuthUserIsLoaded() *Validator {
 	}
 
 	if v.User == nil {
-		v.Err = NewAccountError("no auth user")
+		v.Err = users.NewAccountError("no auth user")
 	}
 
 	return v
@@ -261,7 +262,7 @@ func (v *Validator) UserHasVerifiedEmailAddress() *Validator {
 	}
 
 	if v.User.EmailVerifiedAt == nil {
-		v.Err = NewAccountError("email address not verified")
+		v.Err = users.NewAccountError("email address not verified")
 	}
 
 	return v
@@ -282,7 +283,7 @@ func (v *Validator) LoadTokenClaims() *Validator {
 			return v
 		}
 
-		v.Claims = user.(*AuthUserJWTClaims)
+		v.Claims = user.(*users.AuthUserJWTClaims)
 
 	}
 
@@ -294,7 +295,7 @@ func (v *Validator) LoadTokenClaims() *Validator {
 // If claims are supplied, this step is skipped. This is so this function can
 // be nested in other call backs that may have already extracted the claims
 // without having to repeat this part.
-func (v *Validator) LoadAuthUserFromToken(userDB *UserDB) *Validator {
+func (v *Validator) LoadAuthUserFromToken(userDB *users.UserDB) *Validator {
 	v.LoadTokenClaims()
 
 	if v.Err != nil {
@@ -311,7 +312,7 @@ func (v *Validator) LoadAuthUserFromToken(userDB *UserDB) *Validator {
 	user, err := userDB.FindUserByID(v.c.Request.Context(), userId)
 
 	if err != nil {
-		v.Err = ErrUserDoesNotExist
+		v.Err = users.ErrUserDoesNotExist
 	} else {
 		v.User = user
 	}
@@ -320,13 +321,13 @@ func (v *Validator) LoadAuthUserFromToken(userDB *UserDB) *Validator {
 }
 
 // AddAccessControlToUser adds access control information to the user.
-func (v *Validator) AddAccessControlToUser(userDB *UserDB) *Validator {
+func (v *Validator) AddAccessControlToUser(userDB *users.UserDB) *Validator {
 	if v.Err != nil {
 		return v
 	}
 
 	if v.User == nil {
-		v.Err = NewAccountError("no auth user")
+		v.Err = users.NewAccountError("no auth user")
 		return v
 	}
 
@@ -339,13 +340,13 @@ func (v *Validator) AddAccessControlToUser(userDB *UserDB) *Validator {
 }
 
 // AddLoginHistory adds login history information to the user.
-func (v *Validator) AddLoginHistoryToUser(userDB *UserDB, loginHistory int) *Validator {
+func (v *Validator) AddLoginHistoryToUser(userDB *users.UserDB, loginHistory int) *Validator {
 	if v.Err != nil {
 		return v
 	}
 
 	if v.User == nil {
-		v.Err = NewAccountError("no auth user")
+		v.Err = users.NewAccountError("no auth user")
 		return v
 	}
 
@@ -371,7 +372,7 @@ func (v *Validator) LoadBasicUserFromToken() *Validator {
 		return v
 	}
 
-	v.User = &User{ID: userId, Email: v.Claims.Email}
+	v.User = &users.User{ID: userId, Email: v.Claims.Email}
 
 	return v
 }
@@ -383,7 +384,7 @@ func (v *Validator) CheckIsValidRefreshToken() *Validator {
 		return v
 	}
 
-	if v.Claims.Type != TokenTypeRefresh {
+	if v.Claims.Type != users.TokenTypeRefresh {
 		v.Err = middleware.NewTokenError("no refresh token")
 	}
 
@@ -398,7 +399,7 @@ func (v *Validator) CheckIsValidAccessToken() *Validator {
 		return v
 	}
 
-	if v.Claims.Type != TokenTypeAccess {
+	if v.Claims.Type != users.TokenTypeAccess {
 		v.Err = middleware.NewTokenError("no access token")
 	}
 
@@ -480,7 +481,7 @@ func (v *Validator) CheckUUIDParam() *Validator {
 }
 
 // Load user from /:id/ URI parameter.
-func (v *Validator) LoadAuthUserFromID(userDB *UserDB) *Validator {
+func (v *Validator) LoadAuthUserFromID(userDB *users.UserDB) *Validator {
 
 	v.CheckUUIDParam()
 
@@ -491,7 +492,7 @@ func (v *Validator) LoadAuthUserFromID(userDB *UserDB) *Validator {
 	authUser, err := userDB.FindUserByID(v.c.Request.Context(), v.ID)
 
 	if err != nil {
-		v.Err = ErrUserDoesNotExist
+		v.Err = users.ErrUserDoesNotExist
 	} else {
 		v.User = authUser
 	}

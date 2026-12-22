@@ -21,9 +21,9 @@ var (
 	ErrUserIsNotAdmin              = NewAccountError("user is not an admin")
 	ErrUserIsNotSuper              = NewAccountError("user is not a super user")
 	ErrUserCannotLogin             = NewAccountError("user is not allowed to login")
-	ErrInvalidSession              = NewAccountError("invalid session")
-	ErrInvalidRoles                = NewAccountError("invalid roles")
-	ErrInvalidPermissions          = NewAccountError("invalid permissions")
+
+	ErrInvalidRoles       = NewAccountError("invalid roles")
+	ErrInvalidPermissions = NewAccountError("invalid permissions")
 
 	ErrEmailNotVerified = NewAccountError("email not verified")
 	//ErrInvalidUsername  = NewAccountError("invalid username")
