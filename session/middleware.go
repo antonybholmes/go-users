@@ -40,7 +40,7 @@ func SessionIsValidMiddleware() gin.HandlerFunc {
 
 		// Set user to the session data in the context
 		c.Set(SessionKey, sessData)
-		c.Set(SessionUserKey, sessData.User)
+		//c.Set(SessionUserKey, sessData.User)
 
 		c.Next()
 	}

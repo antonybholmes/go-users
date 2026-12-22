@@ -1,7 +1,6 @@
 package session
 
 import (
-	"encoding/json"
 	"errors"
 	"time"
 	"uuid"
@@ -14,11 +13,12 @@ import (
 
 type (
 	SessionInfo struct {
-		UserID uuid.UUID `json:"userId"`
+		//UserID uuid.UUID `json:"userId"`
 		//sysdb.UUIDEntity
-		//User      *users.User `json:"user"`
-		ExpiresAt time.Time `json:"expires"`
-		CsrfToken string    `json:"csrfToken,omitempty"`
+		User      *users.User `json:"user"`
+		CreatedAt time.Time   `json:"created"`
+		ExpiresAt time.Time   `json:"expires"`
+		//CsrfToken string    `json:"csrfToken,omitempty"`
 		//IsValid   bool        `json:"valid"`
 	}
 )
@@ -36,9 +36,15 @@ var (
 	ErrInvalidSession = users.NewAccountError("invalid session")
 )
 
-// Get the session info from gin context. This is not the
-// session info stored in the actual session, but rather a
-// cached version of the session info.
+func (s *SessionInfo) Copy() *SessionInfo {
+	c := *s
+	//c.User = s.User.Copy()
+	return &c
+}
+
+// // Get the session info from gin context. This is not the
+// // session info stored in the actual session, but rather a
+// // cached version of the session info.
 func GetSessionInfo(c *gin.Context) (*SessionInfo, bool) {
 	return web.Get[*SessionInfo](c, SessionKey)
 }
@@ -51,21 +57,15 @@ func GetSessionUser(c *gin.Context) (*users.User, bool) {
 func ReadSessionInfo(c *gin.Context) (*SessionInfo, error) {
 	session := sessions.Default(c)
 
-	userData := session.Get(SessionUserKey)
-
-	if userData == nil {
-		return nil, errors.New("session user data is nil")
-	}
-
-	var user users.User
-
-	if err := json.Unmarshal([]byte(userData.(string)), &user); err != nil {
-		return nil, err
-	}
-
+	user, _ := session.Get(SessionUserKey).(string)
 	createdAt, _ := session.Get(SessionCreatedAt).(string)
 	expiresAt, _ := session.Get(SessionExpiresAt).(string)
-	csrfToken, _ := session.Get(SessionCsrfToken).(string)
+	//csrfToken, _ := session.Get(SessionCsrfToken).(string)
+
+	userID, err := uuid.Parse(user)
+	if err != nil {
+		return nil, errors.New("invalid user ID")
+	}
 
 	created, err := time.Parse(time.RFC3339, createdAt)
 	if err != nil {
@@ -78,10 +78,10 @@ func ReadSessionInfo(c *gin.Context) (*SessionInfo, error) {
 	}
 
 	return &SessionInfo{
-			ID:        uuid.NewV7(),
-			User:      &user,
-			CreatedAt: created,
-			ExpiresAt: expires,
-			CsrfToken: csrfToken},
-		nil
+		User: &users.User{ID: userID},
+		//User:      &user,
+		CreatedAt: created,
+		ExpiresAt: expires,
+		//CsrfToken: csrfToken,
+	}, nil
 }

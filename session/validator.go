@@ -1,17 +1,21 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"uuid"
 
 	"github.com/antonybholmes/go-users"
 	webforms "github.com/antonybholmes/go-web/forms"
+	"github.com/jackc/pgx/v5"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-users/client"
 
 	"github.com/antonybholmes/go-web/middleware"
 	webquery "github.com/antonybholmes/go-web/query"
+
+	usercache "github.com/antonybholmes/go-users/cache/user"
 
 	"github.com/gin-gonic/gin"
 )
@@ -28,6 +32,7 @@ type (
 		c           *gin.Context
 		Email       *webforms.EmailAddress
 		UserBodyReq *users.UserBodyReq
+		SessionInfo *SessionInfo
 		User        *users.User
 
 		Claims *users.AuthUserJWTClaims
@@ -220,11 +225,7 @@ func (v *Validator) LoadAuthUserFromEmail(userDB *users.UserDB) *Validator {
 // 	return v
 // }
 
-// Loads the authenticated user from the session. This is
-// a lesser used feature as most routes use LoadAuthUserFromToken instead
-// since they use token based auth.
-func (v *Validator) LoadAuthUserFromSession() *Validator {
-	v.ParseSignInRequestBody()
+func (v *Validator) LoadSessionInfo() *Validator {
 
 	if v.Err != nil {
 		return v
@@ -234,10 +235,50 @@ func (v *Validator) LoadAuthUserFromSession() *Validator {
 
 	if err != nil {
 		v.Err = errors.New("user not in session")
-		//v.CheckIsValidRefreshToken()
+		return v
 	}
 
-	v.User = sessionData.User
+	v.SessionInfo = sessionData
+
+	return v
+}
+
+// Loads the authenticated user from the session. This is
+// a lesser used feature as most routes use LoadAuthUserFromToken instead
+// since they use token based auth.
+func (v *Validator) LoadAuthUserFromSession(userDB *users.UserDB) *Validator {
+	v.LoadSessionInfo()
+
+	if v.Err != nil {
+		return v
+	}
+
+	user, ok := usercache.GetUser(v.SessionInfo.User.ID)
+
+	if ok {
+		v.User = user
+		return v
+	}
+
+	txRun := sysdb.NewTxRun(userDB.Db()).ReadOnly(true)
+
+	if err := txRun.Run(v.c.Request.Context(), func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		user, err = userDB.FindUserByID(ctx, v.SessionInfo.User.ID)
+		if err != nil {
+			return err
+		}
+
+		return userDB.AddAccessControlToUser(ctx, false, user)
+
+	}); err != nil {
+		v.Err = err
+		return v
+	}
+
+	usercache.SetUser(user)
+
+	v.User = user
 
 	return v
 }
