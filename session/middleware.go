@@ -28,10 +28,11 @@ var (
 )
 
 // basic check that session exists and seems to be populated with the user
-func SessionIsValidMiddleware() gin.HandlerFunc {
+func SessionIsValidMiddleware(store *SessionStore) gin.HandlerFunc {
 	return func(c *gin.Context) {
 
-		sessData, err := ReadSessionInfo(c)
+		// Read the session info from the session store and validate it.
+		sessData, err := store.ReadSessionData(c)
 
 		if err != nil {
 			web.UnauthorizedResp(c, ErrInvalidSession)
