@@ -51,7 +51,7 @@ func NewSessionStore(opts sessions.Options) *SessionStore {
 // CreateSession creates a new session for the given user ID and stores it in the session store.
 func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
 
-	log.Debug().Msgf("Creating session for user %v", userID)
+	log.Info().Msgf("Creating session for user %v", userID)
 
 	//csrfToken, err := web.GenerateCSRFToken()
 
@@ -85,8 +85,6 @@ func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
 	}
 
 	sess.Set(SessionKey, data)
-
-	log.Debug().Msgf("Session saved for user %v with data %v", userID, data)
 
 	if err = sess.Save(); err != nil {
 		c.Error(err)
