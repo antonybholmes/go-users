@@ -1,6 +1,7 @@
 package history
 
 import (
+	"context"
 	"sync"
 	"time"
 	"uuid"
@@ -8,6 +9,14 @@ import (
 	"github.com/jellydator/ttlcache/v3"
 
 	"github.com/antonybholmes/go-users/client"
+)
+
+type (
+	HistoryStore interface {
+		Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool, error)
+		Set(ctx context.Context, userID uuid.UUID, clients []*client.ClientInfo) error
+		Delete(ctx context.Context, userID uuid.UUID) error
+	}
 )
 
 const (
@@ -26,27 +35,21 @@ func Instance() *ttlcache.Cache[uuid.UUID, []*client.ClientInfo] {
 		instance = ttlcache.New(
 			ttlcache.WithTTL[uuid.UUID, []*client.ClientInfo](CacheTTL),
 			ttlcache.WithCapacity[uuid.UUID, []*client.ClientInfo](CacheCapacity),
+			//ttlcache.WithDisableTouchOnHit[uuid.UUID, []*client.ClientInfo](),
 		)
 		go instance.Start()
 	})
 	return instance
 }
 
-// CheckHistory returns true if the user with the given ID exists in the cache,
-// false otherwise.
-func CheckHistory(userID uuid.UUID) bool {
-	item := Instance().Get(userID)
-	return item != nil
-}
-
-// SetHistory adds or updates the given user in the cache with the default TTL.
-func SetHistory(userID uuid.UUID, clients []*client.ClientInfo) {
+// Set adds or updates the given user in the cache with the default TTL.
+func Set(ctx context.Context, userID uuid.UUID, clients []*client.ClientInfo) {
 	Instance().Set(userID, clients, ttlcache.DefaultTTL)
 }
 
-// GetHistory retrieves the user with the given ID from the cache.
+// Get retrieves the user with the given ID from the cache.
 // Returns the user and true if found, nil and false otherwise.
-func GetHistory(userID uuid.UUID) ([]*client.ClientInfo, bool) {
+func Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool) {
 	item := Instance().Get(userID)
 
 	if item == nil {
@@ -56,6 +59,6 @@ func GetHistory(userID uuid.UUID) ([]*client.ClientInfo, bool) {
 	return item.Value(), true
 }
 
-func DeleteHistory(userID uuid.UUID) {
+func Delete(ctx context.Context, userID uuid.UUID) {
 	Instance().Delete(userID)
 }

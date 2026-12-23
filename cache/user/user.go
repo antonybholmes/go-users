@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"sync"
 	"time"
 	"uuid"
@@ -8,6 +9,14 @@ import (
 	"github.com/jellydator/ttlcache/v3"
 
 	"github.com/antonybholmes/go-users"
+)
+
+type (
+	UserStore interface {
+		Get(ctx context.Context, userID uuid.UUID) (*users.User, bool, error)
+		Set(ctx context.Context, userID uuid.UUID, user *users.User) error
+		Delete(ctx context.Context, userID uuid.UUID) error
+	}
 )
 
 const (
@@ -32,21 +41,14 @@ func Instance() *ttlcache.Cache[uuid.UUID, *users.User] {
 	return instance
 }
 
-// CheckUser returns true if the user with the given ID exists in the cache,
-// false otherwise.
-func CheckUser(userID uuid.UUID) bool {
-	item := Instance().Get(userID)
-	return item != nil
-}
-
-// SetUser adds or updates the given user in the cache with the default TTL.
-func SetUser(user *users.User) {
+// Set adds or updates the given user in the cache with the default TTL.
+func Set(ctx context.Context, user *users.User) {
 	Instance().Set(user.ID, user, ttlcache.DefaultTTL)
 }
 
-// GetUser retrieves the user with the given ID from the cache.
+// Get retrieves the user with the given ID from the cache.
 // Returns the user and true if found, nil and false otherwise.
-func GetUser(userID uuid.UUID) (*users.User, bool) {
+func Get(ctx context.Context, userID uuid.UUID) (*users.User, bool) {
 	item := Instance().Get(userID)
 
 	if item == nil {
@@ -56,6 +58,6 @@ func GetUser(userID uuid.UUID) (*users.User, bool) {
 	return item.Value(), true
 }
 
-func DeleteUser(userID uuid.UUID) {
+func DeleteUser(ctx context.Context, userID uuid.UUID) {
 	Instance().Delete(userID)
 }

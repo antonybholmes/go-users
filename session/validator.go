@@ -284,7 +284,7 @@ func (v *Validator) LoadUserFromSession() *Validator {
 		return v
 	}
 
-	user, ok := usercache.GetUser(sessionData.User)
+	user, ok := usercache.Get(v.c.Request.Context(), sessionData.User)
 
 	if !ok {
 		user, err = v.userDB.FindUserByID(v.c.Request.Context(), sessionData.User, false)
@@ -293,7 +293,7 @@ func (v *Validator) LoadUserFromSession() *Validator {
 			return v
 		}
 
-		usercache.SetUser(user)
+		usercache.Set(v.c.Request.Context(), user)
 	}
 
 	// v.SessionInfo = &SessionInfo{
@@ -374,7 +374,7 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 	}
 
 	// Check cache first
-	user, ok := usercache.GetUser(userID)
+	user, ok := usercache.Get(v.c.Request.Context(), userID)
 
 	if ok {
 		v.User = user
