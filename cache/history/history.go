@@ -8,20 +8,16 @@ import (
 
 	"github.com/jellydator/ttlcache/v3"
 
+	"github.com/antonybholmes/go-users/cache/user"
 	"github.com/antonybholmes/go-users/client"
 )
 
 type (
 	HistoryStore interface {
-		Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool, error)
-		Set(ctx context.Context, userID uuid.UUID, clients []*client.ClientInfo) error
-		Delete(ctx context.Context, userID uuid.UUID) error
+		Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool)
+		Set(ctx context.Context, userID uuid.UUID, clients []*client.ClientInfo)
+		Delete(ctx context.Context, userID uuid.UUID)
 	}
-)
-
-const (
-	CacheTTL      = 5 * time.Minute
-	CacheCapacity = 1000
 )
 
 var (
@@ -30,15 +26,24 @@ var (
 )
 
 // Instance lazily initializes the cache once, thread-safely
-func Instance() *ttlcache.Cache[uuid.UUID, []*client.ClientInfo] {
+func Init(ttl time.Duration, capacity uint64) *ttlcache.Cache[uuid.UUID, []*client.ClientInfo] {
 	once.Do(func() {
 		instance = ttlcache.New(
-			ttlcache.WithTTL[uuid.UUID, []*client.ClientInfo](CacheTTL),
-			ttlcache.WithCapacity[uuid.UUID, []*client.ClientInfo](CacheCapacity),
-			//ttlcache.WithDisableTouchOnHit[uuid.UUID, []*client.ClientInfo](),
+			ttlcache.WithTTL[uuid.UUID, []*client.ClientInfo](ttl),
+			ttlcache.WithCapacity[uuid.UUID, []*client.ClientInfo](capacity),
+			// Disable touching the TTL on cache hits to ensure items expire based on their original TTL.
+			ttlcache.WithDisableTouchOnHit[uuid.UUID, []*client.ClientInfo](),
 		)
 		go instance.Start()
 	})
+	// return instance
+	return instance
+}
+
+func Instance() *ttlcache.Cache[uuid.UUID, []*client.ClientInfo] {
+	if instance == nil {
+		Init(user.CacheTTL, user.CacheCapacity)
+	}
 	return instance
 }
 
