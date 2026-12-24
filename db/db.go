@@ -335,6 +335,8 @@ var (
 	once sync.Once
 )
 
+// Init initializes the user database with the given pgxpool.Pool.
+// It must be called before using any other functions in this package.
 func Init(p *pgxpool.Pool) {
 	if p == nil {
 		log.Fatal().Msg("userdb: Init called with nil pgxpool.Pool")

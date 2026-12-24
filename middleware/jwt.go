@@ -182,7 +182,7 @@ func GetJWTUser(c *gin.Context) (*users.AuthUserJWTClaims, error) {
 }
 
 // Enforces that there is a JWT user with permissions and calls the supplied route function with it
-func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, isAdmin bool, user *users.AuthUserJWTClaims)) {
+func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, user *users.AuthUserJWTClaims, isAdmin bool)) {
 	user, err := GetJWTUser(c)
 
 	if err != nil {
@@ -197,5 +197,5 @@ func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, isAdmin 
 		return
 	}
 
-	r(c, users.HasAdminPermission(user.Permissions), user)
+	r(c, user, users.HasAdminPermission(user.Permissions))
 }
