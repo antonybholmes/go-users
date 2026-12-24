@@ -2,13 +2,14 @@ package user
 
 import (
 	"context"
+
 	"sync"
 	"time"
 	"uuid"
 
-	"github.com/jellydator/ttlcache/v3"
-
+	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-users"
+	"github.com/jellydator/ttlcache/v3"
 )
 
 type (
@@ -45,8 +46,7 @@ func Init(ttl time.Duration, capacity uint64) {
 // Instance lazily initializes the cache once, thread-safely
 func Instance() *ttlcache.Cache[uuid.UUID, *users.User] {
 	if instance == nil {
-		// Fallback to sensible defaults so tests or forgotten Init() calls don't crash
-		Init(CacheTTL, CacheCapacity)
+		log.Fatal().Msg("cache instance not initialized")
 	}
 	return instance
 }
@@ -73,7 +73,7 @@ func Get(ctx context.Context, userID uuid.UUID) (*users.User, bool) {
 	return item.Value(), true
 }
 
-func DeleteUser(ctx context.Context, userID uuid.UUID) {
+func Delete(ctx context.Context, userID uuid.UUID) {
 	Instance().Delete(userID)
 
 }

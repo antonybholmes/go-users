@@ -20,13 +20,10 @@ import (
 
 type (
 	OIDCClaims struct {
-		// You can add more standard claims if needed
-		jwt.RegisteredClaims
-
-		//Sub   string `json:"sub"`
-		Email   string         `json:"email,omitempty"`
-		Name    string         `json:"name,omitempty"`
 		Picture *web.CustomURL `json:"picture,omitempty"`
+		jwt.RegisteredClaims
+		Email string `json:"email,omitempty"`
+		Name  string `json:"name,omitempty"`
 	}
 
 	OIDCVerifier struct {

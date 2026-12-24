@@ -61,6 +61,8 @@ const (
 	// 1970-01-01 mysql
 	//EmailNotVerifiedDate time.Duration = 62167219200 //31556995200
 
+	LogoutReasonManual   = "manual"
+	LogoutReasonNewLogin = "new_login"
 )
 
 var (

@@ -6,9 +6,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/antonybholmes/go-sys/log"
+
 	"github.com/jellydator/ttlcache/v3"
 
-	"github.com/antonybholmes/go-users/cache/user"
 	"github.com/antonybholmes/go-users/client"
 )
 
@@ -42,7 +43,7 @@ func Init(ttl time.Duration, capacity uint64) *ttlcache.Cache[uuid.UUID, []*clie
 
 func Instance() *ttlcache.Cache[uuid.UUID, []*client.ClientInfo] {
 	if instance == nil {
-		Init(user.CacheTTL, user.CacheCapacity)
+		log.Fatal().Msg("cache instance not initialized")
 	}
 	return instance
 }

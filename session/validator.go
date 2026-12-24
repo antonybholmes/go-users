@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/antonybholmes/go-users"
+	userdb "github.com/antonybholmes/go-users/db"
 	webforms "github.com/antonybholmes/go-web/forms"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
@@ -33,8 +34,7 @@ type (
 		//SessionInfo *SessionInfo
 		User *users.User
 
-		userDB *users.UserDB
-		store  *SessionStore
+		store *SessionStore
 
 		Claims *users.AuthUserJWTClaims
 		Page   *sysdb.RecordPage
@@ -88,11 +88,6 @@ func (v *Validator) Success(success func(validator *Validator)) {
 	}
 
 	success(v)
-}
-
-func (v *Validator) SetUserDB(userDB *users.UserDB) *Validator {
-	v.userDB = userDB
-	return v
 }
 
 func (v *Validator) SetSessionStore(store *SessionStore) *Validator {
@@ -192,7 +187,7 @@ func (v *Validator) LoadAuthUserFromBodyID() *Validator {
 		return v
 	}
 
-	authUser, err := v.userDB.FindUserByID(v.c.Request.Context(), v.UserBodyReq.ID, false)
+	authUser, err := userdb.FindUserByID(v.c.Request.Context(), v.UserBodyReq.ID, false)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -210,7 +205,7 @@ func (v *Validator) LoadAuthUserFromEmail() *Validator {
 		return v
 	}
 
-	authUser, err := v.userDB.FindUserByEmail(v.c.Request.Context(), v.Email, false)
+	authUser, err := userdb.FindUserByEmail(v.c.Request.Context(), v.Email, false)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -287,7 +282,7 @@ func (v *Validator) LoadUserFromSession() *Validator {
 	user, ok := usercache.Get(v.c.Request.Context(), sessionData.User)
 
 	if !ok {
-		user, err = v.userDB.FindUserByID(v.c.Request.Context(), sessionData.User, false)
+		user, err = userdb.FindUserByID(v.c.Request.Context(), sessionData.User, false)
 		if err != nil {
 			v.Err = users.ErrUserDoesNotExist
 			return v
@@ -381,12 +376,7 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 		return v
 	}
 
-	if v.userDB == nil {
-		v.Err = users.NewAccountError("no userDB provided")
-		return v
-	}
-
-	user, err = v.userDB.FindUserByID(v.c.Request.Context(), userID, false)
+	user, err = userdb.FindUserByID(v.c.Request.Context(), userID, false)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
@@ -576,7 +566,7 @@ func (v *Validator) LoadAuthUserFromID() *Validator {
 		return v
 	}
 
-	authUser, err := v.userDB.FindUserByID(v.c.Request.Context(), v.ID, false)
+	authUser, err := userdb.FindUserByID(v.c.Request.Context(), v.ID, false)
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
