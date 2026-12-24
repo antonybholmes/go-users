@@ -133,3 +133,13 @@ func (s *SessionStore) ReadSessionData(c *gin.Context) (*SessionData, error) {
 
 	return &sessionInfo, nil
 }
+
+func (s *SessionStore) Delete(c *gin.Context) error {
+	session := sessions.Default(c)
+	session.Delete(SessionKey)
+	if err := session.Save(); err != nil {
+		c.Error(err)
+		return err
+	}
+	return nil
+}

@@ -34,6 +34,9 @@ type (
 )
 
 const (
+	LogoutReasonManual   = "manual"
+	LogoutReasonNewLogin = "new_login"
+
 	// postgres version
 	SelectUsersSql = `SELECT 
 			id,
@@ -196,6 +199,19 @@ const (
 			@timezone,
 			@latitude,
 			@longitude
+		)`
+
+	// LogoutSql updates the most recent login record for the given user to set the logged_out_at timestamp.
+	LogoutSql = `UPDATE logins 
+		SET 
+			logout_at = now(),
+			logout_reason = @logout_reason,
+			updated_at = now()
+		WHERE id = (
+			SELECT id FROM logins 
+			WHERE user_id = @id::uuid AND 
+			logout_at IS NULL
+			ORDER BY created_at DESC LIMIT 1
 		)`
 
 	LoginHistorySql = `SELECT
@@ -1030,7 +1046,7 @@ func (pgdb *UserDB) FindGroupByID(ctx context.Context, id uuid.UUID) (*RBACGroup
 	return group, nil
 }
 
-func (pgdb *UserDB) findGroupByName(ctx context.Context, tx pgx.Tx, name string) (*RBACGroup, error) {
+func (pgdb *UserDB) FindGroupByNameTx(ctx context.Context, tx pgx.Tx, name string) (*RBACGroup, error) {
 
 	group := &RBACGroup{}
 
@@ -1227,7 +1243,7 @@ func (pgdb *UserDB) setUserGroupTx(ctx context.Context,
 	return nil
 }
 
-func (pgdb *UserDB) createApiKeyForUserTx(ctx context.Context,
+func (pgdb *UserDB) CreateApiKeyForUserTx(ctx context.Context,
 	tx pgx.Tx,
 	user *User, adminMode bool) error {
 	if !adminMode && user.IsLocked {
@@ -1410,27 +1426,18 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 			return err
 		}
 
-		if _, err := tx.Exec(ctx,
-			InsertLoginSql,
-			pgx.NamedArgs{
-				"user_id":    user.ID,
-				"client_ip":  client.ClientIP,
-				"user_agent": client.UserAgent,
-				"region":     client.Region,
-				"city":       client.City,
-				"country":    client.Country,
-				"timezone":   client.Timezone,
-				"latitude":   client.Latitude,
-				"longitude":  client.Longitude,
-			},
-		); err != nil {
+		// log out user if they are logged in and we log in again
+		// Logout, we ignore errors
+		pgdb.LogoutTx(ctx, tx, user.ID, LogoutReasonNewLogin)
+
+		if err := pgdb.LoginTx(ctx, tx, user.ID, client); err != nil {
 			return err
 		}
 
 		//log.Debug().Msgf("created user %v who exists %v", authUser, !isNewUser)
 
 		if isNewUser {
-			group, err := pgdb.findGroupByName(ctx, tx, GroupLogin)
+			group, err := pgdb.FindGroupByNameTx(ctx, tx, GroupLogin)
 
 			if err != nil {
 				return err
@@ -1442,7 +1449,7 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 				return err
 			}
 
-			if err := pgdb.createApiKeyForUserTx(ctx, tx, user, admin); err != nil {
+			if err := pgdb.CreateApiKeyForUserTx(ctx, tx, user, admin); err != nil {
 				return err
 			}
 
@@ -1457,6 +1464,47 @@ func (pgdb *UserDB) CreateUser(ctx context.Context,
 
 	// Add groups and keys to user
 	return user, nil
+}
+
+func (pgdb *UserDB) LoginTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, client *client.ClientInfo) error {
+	_, err := tx.Exec(ctx,
+		InsertLoginSql,
+		pgx.NamedArgs{
+			"user_id":    userID,
+			"client_ip":  client.ClientIP,
+			"user_agent": client.UserAgent,
+			"region":     client.Region,
+			"city":       client.City,
+			"country":    client.Country,
+			"timezone":   client.Timezone,
+			"latitude":   client.Latitude,
+			"longitude":  client.Longitude,
+		},
+	)
+	return err
+}
+
+// Logout updates the most recent login record for the given user to set the logged_out_at timestamp and logout reason.
+func (pgdb *UserDB) Logout(ctx context.Context, userID uuid.UUID, reason string) error {
+	txRun := sysdb.NewTxRun(pgdb.Pool)
+
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return pgdb.LogoutTx(ctx, tx, userID, reason)
+	}); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (pgdb *UserDB) LogoutTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, reason string) error {
+	_, err := tx.Exec(ctx,
+		LogoutSql,
+		pgx.NamedArgs{
+			"id":            userID,
+			"logout_reason": reason,
+		},
+	)
+	return err
 }
 
 func NewUserSearchResults(users []*User, stats *sysdb.RecordStats) *UserSearchResults {
