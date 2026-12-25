@@ -110,16 +110,18 @@ func makeWildcardRuleKey(method MethodType, tokenType string, audience jwt.Claim
 // LoadRules loads access control rules from a JSON file.
 // This will panic if the file cannot be read or parsed since
 // it is assumed that the rules file is correct and present at startup.
-func NewRuleEngine(filename string) (*RuleEngine, error) {
+// This must load to get the app running therefore errors are fatal so
+// we don't return errors and instead log fatal on failure.
+func NewRuleEngine(filename string) *RuleEngine {
 	data, err := os.ReadFile(filename)
 	if err != nil {
-		return nil, err
+		log.Fatal().Msgf("read access rules file: %v", err)
 	}
 
 	// Load the rules from the JSON data into the RuleEngine
 	var rules RuleSet
 	if err := json.Unmarshal(data, &rules); err != nil {
-		return nil, err
+		log.Fatal().Msgf("unmarshal access rules file: %v", err)
 	}
 
 	re := RuleEngine{
@@ -134,12 +136,10 @@ func NewRuleEngine(filename string) (*RuleEngine, error) {
 
 		// which method types does this rule apply to e.g. GET, POST etc
 		for _, m := range r.Methods {
-
 			for _, methodType := range m.MethodTypes {
 
 				// which types of tokens are accepted for this rule
 				for _, t := range m.Tokens {
-
 					permissions := collections.NewSet[string]()
 
 					// we must add the wildcard version of all permissions
@@ -175,7 +175,7 @@ func NewRuleEngine(filename string) (*RuleEngine, error) {
 
 	log.Info().Msgf("Loaded %d access rules from %s", len(rules.Rules), filename)
 
-	return &re, nil
+	return &re
 }
 
 // Generally avoid wildcard matches as slower to find
@@ -252,7 +252,6 @@ func (re *RuleEngine) GetRoutePermissions(path string,
 
 	// try wildcard rules if no exact match rules found
 	return re.getPermissionsFromWildcardPath(method, authUserClaims.Type, authUserClaims.Audience, path)
-
 }
 
 func (re *RuleEngine) IsAccessAllowed(path string,
@@ -265,23 +264,19 @@ func (re *RuleEngine) IsAccessAllowed(path string,
 		return nil
 	}
 
-	// Oh dear, not an admin, need to check route permissions
-
 	matchingPermissions, err := re.GetRoutePermissions(path, method, token)
-
 	if err != nil {
 		return err
 	}
 
 	// route must contain at least one of the user's roles
 	userPermissions := matchingPermissions.Which(token.Permissions)
-
-	// no matching permissions found for user, access denied
 	if len(userPermissions) == 0 {
 		return NewAccessRuleError("no matching roles")
 	}
 
 	log.Debug().Msgf("Access allowed for permissions %v", userPermissions)
+
 	return nil
 }
 
