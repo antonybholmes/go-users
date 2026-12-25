@@ -271,9 +271,11 @@ func getStringClaim(claims jwt.MapClaims, key string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("missing claim: %s", key)
 	}
+
 	s, ok := val.(string)
 	if !ok {
 		return "", fmt.Errorf("claim %s is not a string", key)
 	}
+
 	return s, nil
 }

@@ -37,11 +37,9 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 		}
 
 		// Use the route engine to check access based on the path, user token type and the permissions in the token
-		err = ruleEngine.IsAccessAllowed(c.FullPath(),
+		if err = ruleEngine.IsAccessAllowed(c.FullPath(),
 			MethodType(c.Request.Method),
-			userToken)
-
-		if err != nil {
+			userToken); err != nil {
 			log.Debug().Msgf("access denied: %v", err)
 			web.ForbiddenResp(c, err)
 			c.Abort()

@@ -19,34 +19,9 @@ type (
 
 func NewSessionStore(opts sessions.Options) *SessionStore {
 	return &SessionStore{
-
 		opts: opts,
 	}
 }
-
-// var (
-// 	instance *SessionStore
-// 	once     sync.Once
-// )
-
-// func Init(name string, opts sessions.Options) {
-// 	once.Do(func() {
-// 		instance = &SessionStore{
-// 			name: name,
-// 			opts: opts,
-// 		}
-// 	})
-// }
-
-// // Get returns the initialized session store instance.
-// // Panics if called before Init.
-// func Instance() *SessionStore {
-// 	if instance == nil {
-// 		panic("session: Instance() called before Init()")
-// 	}
-
-// 	return instance
-// }
 
 // CreateSession creates a new session for the given user ID and stores it in the session store.
 func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
@@ -109,5 +84,6 @@ func (s *SessionStore) Delete(c *gin.Context) error {
 		c.Error(err)
 		return err
 	}
+
 	return nil
 }

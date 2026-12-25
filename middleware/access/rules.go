@@ -261,7 +261,6 @@ func (re *RuleEngine) IsAccessAllowed(path string,
 
 	// Admin has access to everything so don't need to check permissions specifically.
 	if users.HasAdminPermission(token.Permissions) {
-
 		log.Debug().Msgf("access allowed for admin permissions %v", token.Permissions)
 		return nil
 	}

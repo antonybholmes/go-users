@@ -60,9 +60,7 @@ func JWTClerkMiddleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 
 		claims := users.ClerkTokenClaims{}
 
-		err = claimsParser.Parse(tokenString, &claims)
-
-		if err != nil {
+		if err = claimsParser.Parse(tokenString, &claims); err != nil {
 			c.Error(err)
 			c.Abort()
 			return
@@ -94,9 +92,7 @@ func JWTSupabaseMiddleware(secret string) gin.HandlerFunc {
 
 		log.Debug().Msgf("token %s", tokenString)
 
-		err = claimsParser.Parse(tokenString, &claims)
-
-		if err != nil {
+		if err = claimsParser.Parse(tokenString, &claims); err != nil {
 			c.Error(err)
 			c.Abort()
 			return
