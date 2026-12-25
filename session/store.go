@@ -53,23 +53,10 @@ func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
 
 	log.Info().Msgf("Creating session for user %v", userID)
 
-	//csrfToken, err := web.GenerateCSRFToken()
-
-	// if err != nil {
-	// 	return "", fmt.Errorf("failed to generate CSRF token: %w", err)
-	// }
-
-	// log.Debug().Msgf("GenerateCSRFToken %s", csrfToken)
-
-	sess := sessions.Default(c) // .Get(consts.SESSION_NAME, c)
+	sess := sessions.Default(c)
 
 	// set session options
 	sess.Options(s.opts)
-
-	//sess.Values[SESSION_PUBLICID] = authUser.PublicId
-	//sess.Values[SESSION_ROLES] = roles //auth.MakeClaim(authUser.Roles)
-
-	//sess.Set(web.SESSION_CSRF_TOKEN, csrfToken)
 
 	session := SessionData{
 		User:      userID,
@@ -90,25 +77,6 @@ func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
 		c.Error(err)
 		return err
 	}
-
-	// csrfToken, err := middleware.CreateCSRFTokenCookie(c)
-
-	// if err != nil {
-	// 	//c.Error(err)
-	// 	return "", err
-	// }
-
-	// Also send it to the client in a readable cookie
-	// http.SetCookie(c.Writer, &http.Cookie{
-	// 	Name:  consts.CSRF_COOKIE_NAME,
-	// 	Value: csrfToken,
-	// 	Path:  "/",
-	// 	//Domain:   "ed.site.com", // or leave empty if called via ed.site.com
-	// 	MaxAge:   MAX_AGE_ONE_YEAR_SECS, // 0 means until browser closes
-	// 	Secure:   true,
-	// 	HttpOnly: false, // must be readable from JS!
-	// 	SameSite: http.SameSiteNoneMode,
-	// })
 
 	return nil
 }

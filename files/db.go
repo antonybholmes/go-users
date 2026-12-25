@@ -9,7 +9,6 @@ import (
 
 	sysdb "github.com/antonybholmes/go-sys/db"
 	sysfiles "github.com/antonybholmes/go-sys/files"
-	"github.com/antonybholmes/go-sys/log"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,18 +22,31 @@ type (
 
 const (
 	InsertFileSql = `INSERT INTO files.files 
-		(id, user_id, filename, content_type, origin, size_bytes)
-		VALUES 
-		(@id::uuid, @user_id::uuid, @filename, @content_type, @origin, @size_bytes)
+		(
+			id, 
+			user_id, 
+			filename, 
+			content_type, 
+			origin, 
+			size_bytes
+		)
+		VALUES (
+			@id::uuid, 
+			@user_id::uuid, 
+			@filename, 
+			@content_type, 
+			@origin, 
+			@size_bytes
+		)
 		ON CONFLICT (id) DO NOTHING`
 
 	GetFileByIdSql = `SELECT id, 
-		f.user_id, 
-		f.filename, 
-		f.content_type, 
-		f.size_bytes, 
-		f.created_at, 
-		f.updated_at
+			f.user_id, 
+			f.filename, 
+			f.content_type, 
+			f.size_bytes, 
+			f.created_at, 
+			f.updated_at
 		FROM files.files f
 		WHERE f.id = @id::uuid`
 )
@@ -44,14 +56,16 @@ func NewFile(filename string, size int64, content io.ReadSeeker) *UserFile {
 
 	contentType := sysfiles.DetectContentType(filename)
 
+	now := time.Now().UTC()
+
 	file := UserFile{
 		ID: id,
 		// Role field removed as S3File does not have it.
 		Name:        filename,
 		ContentType: contentType,
 		Size:        size,
-		CreatedAt:   time.Now().UTC(),
-		UpdatedAt:   time.Now().UTC(),
+		CreatedAt:   now,
+		UpdatedAt:   now,
 		Content:     content,
 	}
 
@@ -98,8 +112,6 @@ func (s *UserFileDBStore) InsertFile(ctx context.Context,
 func InsertFileTx(ctx context.Context,
 	tx pgx.Tx,
 	file *UserFile) error {
-
-	log.Debug().Any("fileId", file).Msg("Inserting file")
 
 	args := pgx.NamedArgs{
 		"id":           file.ID,

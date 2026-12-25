@@ -87,6 +87,8 @@ func NewInputUserFile(formFile *webforms.FormFile) *UserFile {
 		return &UserFile{err: fmt.Errorf("sanitize filename: %w", err)}
 	}
 
+	now := time.Now().UTC()
+
 	return &UserFile{
 		ID:          uuid.NewV7(),
 		Name:        filename,
@@ -94,8 +96,8 @@ func NewInputUserFile(formFile *webforms.FormFile) *UserFile {
 		ContentType: mime.String(),
 		Size:        size,
 		Origin:      FileOriginUpload,
-		CreatedAt:   time.Now().UTC(),
-		UpdatedAt:   time.Now().UTC(),
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 }
 
@@ -105,13 +107,15 @@ func NewOutputUserFile(filename string) *UserFile {
 		return &UserFile{err: fmt.Errorf("sanitize filename: %w", err)}
 	}
 
+	now := time.Now().UTC()
+
 	return &UserFile{
 		ID:          uuid.NewV7(),
 		Name:        filename,
 		ContentType: webforms.ContentTypeFromFilename(filename),
 		Origin:      FileOriginOutput,
-		CreatedAt:   time.Now().UTC(),
-		UpdatedAt:   time.Now().UTC(),
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 }
 
@@ -150,13 +154,15 @@ func NewUserFileFromLocal(filepath string) *UserFile {
 		return &UserFile{err: fmt.Errorf("sanitize filename: %w", err)}
 	}
 
+	now := time.Now().UTC()
+
 	// Local files are generated files since they are created by the job processor
 	userFile := &UserFile{
 		Name:        filepath,
 		Size:        stat.Size(),
 		ContentType: mime.String(),
-		CreatedAt:   time.Now().UTC(),
-		UpdatedAt:   time.Now().UTC(),
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 	userFile.SetOrigin(FileOriginOutput)
 

@@ -14,8 +14,6 @@ type (
 	BaseSession struct {
 		CreatedAt time.Time `json:"created"`
 		ExpiresAt time.Time `json:"expires"`
-		//CsrfToken string    `json:"csrfToken,omitempty"`
-		//IsValid   bool        `json:"valid"`
 	}
 
 	SessionData struct {
@@ -31,11 +29,6 @@ type (
 
 const (
 	SessionKey = "session"
-	//SessionUserKey = "user"
-
-	// SessionCsrfToken = "csrfToken"
-	// SessionCreatedAt = "created"
-	// SessionExpiresAt = "expires"
 )
 
 var (
@@ -48,10 +41,6 @@ var (
 func GetSessionInfo(c *gin.Context) (*SessionData, bool) {
 	return web.Get[*SessionData](c, SessionKey)
 }
-
-// func GetSessionUser(c *gin.Context) (*users.User, bool) {
-// 	return web.Get[*users.User](c, SessionUserKey)
-// }
 
 func SignOut(c *gin.Context) {
 	sess := sessions.Default(c) //.Get(consts.SESSION_NAME, c)

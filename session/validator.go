@@ -81,7 +81,6 @@ func (v *Validator) Ok() (*Validator, error) {
 // allowing you to extract data from the validator, otherwise it returns an error
 // without running the function
 func (v *Validator) Success(success func(validator *Validator)) {
-
 	if v.Err != nil {
 		v.c.Error(v.Err)
 		return
@@ -115,25 +114,6 @@ func (v *Validator) ParseSignInRequestBody() *Validator {
 	return v
 }
 
-// func (v *Validator) CheckUsernameIsWellFormed() *Validator {
-// 	v.ParseSignInRequestBody()
-
-// 	if v.Err != nil {
-// 		return v
-// 	}
-
-// 	//log.Debug().Msgf("check username well formed %s", validator.SignInBodyReq.Username)
-
-// 	err := CheckUsername(v.UserBodyReq.Username)
-
-// 	if err != nil {
-// 		log.Debug().Msgf("check user name err %s", err)
-// 		v.Err = err
-// 	}
-
-// 	return v
-// }
-
 func (v *Validator) CheckEmail() *Validator {
 
 	v.ParseSignInRequestBody()
@@ -146,23 +126,6 @@ func (v *Validator) CheckEmail() *Validator {
 
 	return v
 }
-
-// func (v *Validator) CheckTimezone() *Validator {
-
-// 	if v.Err != nil {
-// 		return v
-// 	}
-
-// 	timezone, err := webmiddleware.GetTimezone(v.c)
-
-// 	if err != nil {
-// 		v.Err = err
-// 	}
-
-// 	v.Timezone = timezone
-
-// 	return v
-// }
 
 func (v *Validator) CheckClientInfo() *Validator {
 
@@ -214,49 +177,7 @@ func (v *Validator) LoadAuthUserFromEmail() *Validator {
 	}
 
 	return v
-
 }
-
-// func (v *Validator) LoadAuthUserFromUsername(userDB UserDB) *Validator {
-// 	v.ParseSignInRequestBody()
-
-// 	if v.Err != nil {
-// 		return v
-// 	}
-
-// 	authUser, err := userDB.FindUserByUsername(v.c.Request.Context(), v.UserBodyReq.Username)
-
-// 	if err != nil {
-// 		v.Err = ErrUserDoesNotExist
-// 	} else {
-// 		v.AuthUser = authUser
-// 	}
-
-// 	return v
-// }
-
-// func (v *Validator) LoadSessionInfo() *Validator {
-
-// 	if v.Err != nil {
-// 		return v
-// 	}
-
-// 	if v.store == nil {
-// 		v.Err = errors.New("session store not set")
-// 		return v
-// 	}
-
-// 	sessionData, err := v.store.ReadSessionData(v.c)
-
-// 	if err != nil {
-// 		v.Err = errors.New("user not in session")
-// 		return v
-// 	}
-
-// 	v.SessionInfo = sessionData
-
-// 	return v
-// }
 
 // Loads the authenticated user from the session. This is
 // a lesser used feature as most routes use LoadAuthUserFromToken instead
@@ -291,11 +212,6 @@ func (v *Validator) LoadUserFromSession() *Validator {
 		usercache.Set(v.c.Request.Context(), user)
 	}
 
-	// v.SessionInfo = &SessionInfo{
-	// 	CreatedAt: sessionData.CreatedAt,
-	// 	ExpiresAt: sessionData.ExpiresAt,
-	// 	User:      user,
-	// }
 	v.User = user
 
 	return v
@@ -386,53 +302,6 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 
 	return v
 }
-
-// AddAccessControlToUser adds access control information to the user.
-// func (v *Validator) AddAccessControlToUser(userDB *users.UserDB) *Validator {
-// 	if v.Err != nil {
-// 		return v
-// 	}
-
-// 	if (v.userDB == nil) {
-// 		v.Err = users.NewAccountError("no userDB provided")
-// 		return v
-// 	}
-
-// 	if v.User == nil {
-// 		v.Err = users.NewAccountError("no auth user")
-// 		return v
-// 	}
-
-// 	// Populate user with access control information.
-// 	if err := userDB.AddAccessControlToUser(v.c.Request.Context(), false, v.User); err != nil {
-// 		v.Err = err
-// 	}
-
-// 	return v
-// }
-
-// AddLoginHistory adds login history information to the user.
-// func (v *Validator) AddLoginHistoryToUser(loginHistory int) *Validator {
-// 	if v.Err != nil {
-// 		return v
-// 	}
-
-// 	if v.User == nil {
-// 		v.Err = users.NewAccountError("no auth user")
-// 		return v
-// 	}
-
-// 	if v.userDB == nil {
-// 		v.Err = users.NewAccountError("no userDB provided")
-// 		return v
-// 	}
-
-// 	if err := v.userDB.AddLoginHistoryToUser(v.c.Request.Context(), loginHistory, false, v.User); err != nil {
-// 		v.Err = err
-// 	}
-
-// 	return v
-// }
 
 // LoadBasicUserFromToken loads a minimal user object from the token claims, including ID and Email.
 func (v *Validator) LoadBasicUserFromToken() *Validator {
@@ -559,7 +428,6 @@ func (v *Validator) CheckUUIDParam() *Validator {
 
 // Load user from /:id/ URI parameter.
 func (v *Validator) LoadAuthUserFromID() *Validator {
-
 	v.CheckUUIDParam()
 
 	if v.Err != nil {

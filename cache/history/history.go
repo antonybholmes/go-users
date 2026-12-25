@@ -6,8 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/antonybholmes/go-sys/log"
-
 	"github.com/jellydator/ttlcache/v3"
 
 	"github.com/antonybholmes/go-users/client"
@@ -41,22 +39,15 @@ func Init(ttl time.Duration, capacity uint64) *ttlcache.Cache[uuid.UUID, []*clie
 	return instance
 }
 
-func Instance() *ttlcache.Cache[uuid.UUID, []*client.ClientInfo] {
-	if instance == nil {
-		log.Fatal().Msg("cache instance not initialized")
-	}
-	return instance
-}
-
 // Set adds or updates the given user in the cache with the default TTL.
 func Set(ctx context.Context, userID uuid.UUID, clients []*client.ClientInfo) {
-	Instance().Set(userID, clients, ttlcache.DefaultTTL)
+	instance.Set(userID, clients, ttlcache.DefaultTTL)
 }
 
 // Get retrieves the user with the given ID from the cache.
 // Returns the user and true if found, nil and false otherwise.
 func Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool) {
-	item := Instance().Get(userID)
+	item := instance.Get(userID)
 
 	if item == nil {
 		return nil, false
@@ -66,5 +57,5 @@ func Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool) {
 }
 
 func Delete(ctx context.Context, userID uuid.UUID) {
-	Instance().Delete(userID)
+	instance.Delete(userID)
 }

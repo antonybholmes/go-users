@@ -331,7 +331,7 @@ const (
 )
 
 var (
-	pool *pgxpool.Pool
+	Pool *pgxpool.Pool
 	once sync.Once
 )
 
@@ -343,15 +343,9 @@ func Init(p *pgxpool.Pool) {
 	}
 
 	once.Do(func() {
-		pool = p
+		Pool = p
 	})
 }
-
-// func NewUserDB(pool *pgxpool.Pool) (*UserDB, error) {
-// 	return &UserDB{
-// 		Pool: pool,
-// 	}, nil
-// }
 
 // AdminUserList retrieves a paginated list of all users for admin purposes.
 func AdminUserList(ctx context.Context,
@@ -361,7 +355,7 @@ func AdminUserList(ctx context.Context,
 	var n int
 	ul := make([]*users.User, 0, page.PageSize)
 
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, CountUsersSql).Scan(&n); err != nil {
@@ -436,7 +430,7 @@ func DeleteUser(ctx context.Context, id uuid.UUID) error {
 
 	user := &users.User{ID: id}
 
-	txRun := sysdb.NewTxRun(pool)
+	txRun := sysdb.NewTxRun(Pool)
 
 	return txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if err := FindUserByIDTx(ctx, tx, user); err != nil {
@@ -460,14 +454,13 @@ func FindUserByEmail(ctx context.Context, email *webforms.EmailAddress, admin bo
 
 	user := &users.User{}
 
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if err := FindUserTx(ctx,
 			tx,
 			FindUserByEmailSql,
 			pgx.NamedArgs{"email": email},
-
 			user); err != nil {
 			return err
 		}
@@ -484,7 +477,7 @@ func FindUserByApiKey(ctx context.Context, key uuid.UUID, admin bool) (*users.Us
 
 	user := &users.User{}
 
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if err := FindUserTx(ctx,
@@ -503,36 +496,10 @@ func FindUserByApiKey(ctx context.Context, key uuid.UUID, admin bool) (*users.Us
 	return user, nil
 }
 
-// func  FindUserByUsername(ctx context.Context, username string) (*User, error) {
-// 	if username == "" {
-// 		return nil, NewAccountError("username is empty")
-// 	}
-
-// 	if strings.Contains(username, "@") {
-// 		email, err := mail.ParseAddress(username)
-
-// 		if err != nil {
-// 			return nil, err
-// 		}
-
-// 		return FindUserByEmail(ctx, email)
-// 	}
-
-// 	err := CheckUsername(username)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	return findUser(ctx,
-// 		FindUserByUsernameSql,
-// 		pgx.NamedArgs{"username": username})
-// }
-
 func FindUserByID(ctx context.Context, id uuid.UUID, admin bool) (*users.User, error) {
 	user := &users.User{ID: id}
 
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if err := FindUserByIDTx(ctx, tx, user); err != nil {
@@ -554,7 +521,6 @@ func FindUserByIDTx(ctx context.Context,
 		tx,
 		FindUserByIdSql,
 		pgx.NamedArgs{"id": user.ID},
-
 		user)
 }
 
@@ -565,60 +531,8 @@ func FindUserTx(ctx context.Context,
 	sqlParams pgx.NamedArgs,
 	user *users.User) error {
 
-	// if err := tx.QueryRow(ctx, sql, sqlParams).Scan(&user.ID,
-	// 	&user.Name,
-	// 	&user.Email,
-	// 	&user.PictureUrl,
-	// 	&user.IsLocked,
-	// 	&user.HashedPassword,
-	// 	&user.EmailVerifiedAt,
-	// 	&user.CreatedAt,
-	// 	&user.UpdatedAt); err != nil {
-	// 	return err
-	// }
-
-	if err := scanUser(tx.QueryRow(ctx, sql, sqlParams), user); err != nil {
-		return err
-	}
-
-	// a single user doesnt need admin-level info, so we pass false for the admin flag.
-	// if err := AddAccessControlToUserTx(ctx, tx, admin, user); err != nil {
-	// 	return err
-	// }
-
-	// if err := addLoginHistoryToUserTx(ctx, tx, loginHistory, admin, user); err != nil {
-	// 	return err
-	// }
-
-	return nil
+	return scanUser(tx.QueryRow(ctx, sql, sqlParams), user)
 }
-
-// Helper function to add groups, auth providers, and API keys to a user.
-// If omitIds is true, the function will skip adding UUIDs to fields to
-// reduce the amount of sensitive information included and reduce the
-// amount of JSON data included when serializing the user. For example
-// admins probably want all the info, regular users do not.
-// func  addToUserTx(ctx context.Context,
-// 	tx pgx.Tx,
-// 	loginHistory int,
-// 	admin bool,
-// 	user *User) error {
-
-// 	if err := addGroupsToUserTx(ctx, tx, admin, user); err != nil {
-// 		return err
-// 	}
-
-// 	if err := addAuthProvidersToUserTx(ctx, tx, admin, user); err != nil {
-// 		return err
-// 	}
-
-// 	// err = AddApiKeysToUser(ctx, tx, authUser)
-// 	// if err != nil {
-// 	// 	return err
-// 	// }
-
-// 	return nil
-// }
 
 func AddAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, admin bool, user *users.User) error {
 	rows, err := tx.Query(ctx, UserAuthProvidersSql, pgx.NamedArgs{"id": user.ID})
@@ -653,36 +567,8 @@ func AddAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, admin bool, user *
 	return nil
 }
 
-// func  addApiKeysToUserTx(ctx context.Context, tx pgx.Tx, user *User) error {
-
-// 	rows, err := tx.Query(ctx, UserApiKeysSql, pgx.NamedArgs{"id": user.ID})
-
-// 	if err != nil {
-// 		return errors.New("user api keys not found")
-// 	}
-
-// 	defer rows.Close()
-
-// 	user.ApiKeys = make([]uuid.UUID, 0, 10)
-
-// 	var id string
-// 	var key uuid.UUID
-
-// 	for rows.Next() {
-
-// 		err := rows.Scan(&id, &key)
-
-// 		if err != nil {
-// 			return err
-// 		}
-// 		user.ApiKeys = append(user.ApiKeys, key)
-// 	}
-
-// 	return nil
-// }
-
 func AddAccessControlToUser(ctx context.Context, admin bool, user *users.User) error {
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return AddAccessControlToUserTx(ctx, tx, admin, user)
@@ -698,11 +584,10 @@ func AddAccessControlToUserTx(ctx context.Context,
 	tx pgx.Tx,
 	admin bool,
 	user *users.User) error {
-
 	ac, err := userAccessControlTx(ctx,
 		tx,
 		admin,
-		user)
+		user.ID)
 
 	if err != nil {
 		return err
@@ -713,42 +598,8 @@ func AddAccessControlToUserTx(ctx context.Context,
 	return nil
 }
 
-// Get the groups for a specific user by their user ID.
-// This includes the roles and permissions associated with each group.
-// func  addPermissionsToUserTx(ctx context.Context,
-// 	tx pgx.Tx,
-// 	omitIds bool,
-// 	user *User) error {
-
-// 	rows, err := tx.Query(ctx, UserPermissionsSql, pgx.NamedArgs{"id": user.ID})
-
-// 	if err != nil {
-// 		return fmt.Errorf("user roles not found")
-// 	}
-
-// 	defer rows.Close()
-
-// 	var permissionID uuid.UUID
-
-// 	for rows.Next() {
-// 		permission := &RBACPermission{}
-
-// 		if err := rows.Scan(&permissionID, &permission.Name); err != nil {
-// 			return fmt.Errorf("user roles not found: %v", err)
-// 		}
-
-// 		if !omitIds {
-// 			permission.ID = permissionID
-// 		}
-
-// 		user.Permissions = append(user.Permissions, permission)
-// 	}
-
-// 	return nil
-// }
-
 func AddLoginHistoryToUser(ctx context.Context, history int, admin bool, user *users.User) error {
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return AddLoginHistoryToUserTx(ctx, tx, history, admin, user)
@@ -780,7 +631,7 @@ func LoginHistory(ctx context.Context,
 	history int,
 	admin bool) ([]*client.ClientInfo, error) {
 
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	var logins []*client.ClientInfo
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -799,10 +650,6 @@ func LoginHistoryTx(ctx context.Context,
 	userID uuid.UUID,
 	history int,
 	admin bool) ([]*client.ClientInfo, error) {
-
-	if history <= 0 {
-		return nil, fmt.Errorf("invalid login history length: %d", history)
-	}
 
 	rows, err := tx.Query(ctx,
 		LoginHistorySql,
@@ -856,11 +703,11 @@ func UserAccessControl(ctx context.Context, admin bool, user *users.User) (*user
 
 	var ac *users.AccessControl
 
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		ac, err = userAccessControlTx(ctx, tx, admin, user)
+		ac, err = userAccessControlTx(ctx, tx, admin, user.ID)
 		return err
 	}); err != nil {
 		return nil, err
@@ -872,7 +719,7 @@ func UserAccessControl(ctx context.Context, admin bool, user *users.User) (*user
 func AdminAccessControl(ctx context.Context) (*users.AccessControl, error) {
 	var ac *users.AccessControl
 
-	txRun := sysdb.NewTxRun(pool).ReadOnly(true)
+	txRun := sysdb.NewTxRun(Pool).ReadOnly(true)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
@@ -888,16 +735,12 @@ func AdminAccessControl(ctx context.Context) (*users.AccessControl, error) {
 func userAccessControlTx(ctx context.Context,
 	tx pgx.Tx,
 	admin bool,
-	user *users.User) (*users.AccessControl, error) {
-	if user == nil {
-		return nil, fmt.Errorf("user is nil")
-	}
-
-	if user.AccessControl != nil {
-		return user.AccessControl, nil
-	}
-
-	return accessControlTx(ctx, tx, UserAccessControlSQL, pgx.NamedArgs{"id": user.ID}, admin)
+	userID uuid.UUID) (*users.AccessControl, error) {
+	return accessControlTx(ctx,
+		tx,
+		UserAccessControlSQL,
+		pgx.NamedArgs{"id": userID},
+		admin)
 }
 
 func adminAccessControlTx(ctx context.Context,
@@ -1020,7 +863,7 @@ func FindRoleByName(ctx context.Context, name string) (*users.RBACRole, error) {
 
 	var role users.RBACRole
 
-	if err := pool.QueryRow(ctx,
+	if err := Pool.QueryRow(ctx,
 		FindRoleByNameSql,
 		pgx.NamedArgs{"name": name}).Scan(&role.ID,
 		&role.Name,
@@ -1035,7 +878,7 @@ func FindRoleByID(ctx context.Context, id uuid.UUID) (*users.RBACRole, error) {
 
 	var role users.RBACRole
 
-	if err := pool.QueryRow(ctx,
+	if err := Pool.QueryRow(ctx,
 		FindRoleByIDSql,
 		pgx.NamedArgs{"id": id}).Scan(&role.ID,
 		&role.Name,
@@ -1051,7 +894,7 @@ func FindGroupByID(ctx context.Context, id uuid.UUID) (*users.RBACGroup, error) 
 
 	group := &users.RBACGroup{}
 
-	if err := pool.QueryRow(ctx,
+	if err := Pool.QueryRow(ctx,
 		FindGroupByIDSql,
 		pgx.NamedArgs{"id": id}).Scan(&group.ID,
 		&group.Name,
@@ -1082,7 +925,7 @@ func FindGroupByNameTx(ctx context.Context, tx pgx.Tx, name string) (*users.RBAC
 func SetEmailIsVerified(ctx context.Context, user *users.User) (*time.Time, error) {
 	var emailVerifiedAt *time.Time = nil
 
-	if err := pool.QueryRow(ctx,
+	if err := Pool.QueryRow(ctx,
 		SetEmailVerifiedSql,
 		pgx.NamedArgs{"id": user.ID}).Scan(&emailVerifiedAt); err != nil {
 		return nil, users.NewAccountError(fmt.Sprintf("could not verify email address for user %s: %v", user.ID, err))
@@ -1098,7 +941,7 @@ func SetEmailIsVerified(ctx context.Context, user *users.User) (*time.Time, erro
 // 		return "", NewAccountError("account is locked and cannot be edited")
 // 	}
 
-// 	_, err := pool.Exec(ctx, SetUsernameSql, pgx.NamedArgs{"username": username, "id": user.ID})
+// 	_, err := Pool.Exec(ctx, SetUsernameSql, pgx.NamedArgs{"username": username, "id": user.ID})
 
 // 	if err != nil {
 // 		return "", NewAccountError("could not update username")
@@ -1110,6 +953,25 @@ func SetEmailIsVerified(ctx context.Context, user *users.User) (*time.Time, erro
 // }
 
 func SetPassword(ctx context.Context,
+	user *users.User,
+	password string,
+	adminMode bool) (string, error) {
+
+	txRun := sysdb.NewTxRun(Pool)
+	var hash string
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		hash, err = SetPasswordTx(ctx, tx, user, password, adminMode)
+		return err
+	}); err != nil {
+		return "", err
+	}
+
+	return hash, nil
+}
+
+func SetPasswordTx(ctx context.Context,
+	tx pgx.Tx,
 	user *users.User,
 	password string,
 	adminMode bool) (string, error) {
@@ -1133,7 +995,9 @@ func SetPassword(ctx context.Context,
 		hash = users.HashPassword(password)
 	}
 
-	_, err = pool.Exec(ctx, SetPasswordSql, pgx.NamedArgs{"password": hash, "id": user.ID})
+	_, err = tx.Exec(ctx,
+		SetPasswordSql,
+		pgx.NamedArgs{"password": hash, "id": user.ID})
 
 	if err != nil {
 		return "", users.NewAccountError("could not update password")
@@ -1149,6 +1013,22 @@ func SetUserInfo(ctx context.Context,
 	name string,
 	adminMode bool) error {
 
+	txRun := sysdb.NewTxRun(Pool)
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return SetUserInfoTx(ctx, tx, user, name, adminMode)
+	}); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func SetUserInfoTx(ctx context.Context,
+	tx pgx.Tx,
+	user *users.User,
+	name string,
+	adminMode bool) error {
+
 	if !adminMode {
 		if user.IsLocked {
 			return users.NewAccountError("account is locked and cannot be edited")
@@ -1159,7 +1039,7 @@ func SetUserInfo(ctx context.Context,
 		}
 	}
 
-	if _, err := pool.Exec(ctx,
+	if _, err := tx.Exec(ctx,
 		SetInfoSql,
 		pgx.NamedArgs{
 			"name": name,
@@ -1175,11 +1055,29 @@ func SetEmailAddress(ctx context.Context,
 	address *webforms.EmailAddress,
 	adminMode bool) error {
 
+	txRun := sysdb.NewTxRun(Pool)
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return SetEmailAddressTx(ctx, tx, user, address, adminMode)
+	}); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func SetEmailAddressTx(ctx context.Context,
+	tx pgx.Tx,
+	user *users.User,
+	address *webforms.EmailAddress,
+	adminMode bool) error {
+
 	if !adminMode && user.IsLocked {
 		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
-	if _, err := pool.Exec(ctx, SetEmailSql, pgx.NamedArgs{"email": address, "id": user.ID}); err != nil {
+	if _, err := tx.Exec(ctx,
+		SetEmailSql,
+		pgx.NamedArgs{"email": address, "id": user.ID}); err != nil {
 		return users.NewAccountError("could not update email address")
 	}
 
@@ -1191,11 +1089,29 @@ func SetPictureUrl(ctx context.Context,
 	pictureUrl *web.CustomURL,
 	adminMode bool) error {
 
+	txRun := sysdb.NewTxRun(Pool)
+	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return SetPictureUrlTx(ctx, tx, user, pictureUrl, adminMode)
+	}); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func SetPictureUrlTx(ctx context.Context,
+	tx pgx.Tx,
+	user *users.User,
+	pictureUrl *web.CustomURL,
+	adminMode bool) error {
+
 	if !adminMode && user.IsLocked {
 		return users.NewAccountError("account is locked and cannot be edited")
 	}
 
-	if _, err := pool.Exec(ctx, SetPictureUrlSql, pgx.NamedArgs{"picture_url": pictureUrl, "id": user.ID}); err != nil {
+	if _, err := tx.Exec(ctx,
+		SetPictureUrlSql,
+		pgx.NamedArgs{"picture_url": pictureUrl, "id": user.ID}); err != nil {
 		return users.NewAccountError("could not update picture URL")
 	}
 
@@ -1207,10 +1123,10 @@ func SetUserGroups(ctx context.Context,
 	groups []uuid.UUID,
 	adminMode bool) error {
 
-	txRun := sysdb.NewTxRun(pool)
+	txRun := sysdb.NewTxRun(Pool)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return setUserGroupsTx(ctx, tx, user, groups, adminMode)
+		return SetUserGroupsTx(ctx, tx, user, groups, adminMode)
 	}); err != nil {
 		return err
 	}
@@ -1218,7 +1134,7 @@ func SetUserGroups(ctx context.Context,
 	return nil
 }
 
-func setUserGroupsTx(ctx context.Context,
+func SetUserGroupsTx(ctx context.Context,
 	tx pgx.Tx,
 	user *users.User,
 	groupIDs []uuid.UUID,
@@ -1233,7 +1149,7 @@ func setUserGroupsTx(ctx context.Context,
 	}
 
 	for _, group := range groupIDs {
-		if err := setUserGroupTx(ctx, tx, user, group, adminMode); err != nil {
+		if err := SetUserGroupTx(ctx, tx, user, group, adminMode); err != nil {
 			return users.NewAccountError(fmt.Sprintf("could not add user to group %s: %v", group, err))
 		}
 	}
@@ -1245,7 +1161,7 @@ func setUserGroupsTx(ctx context.Context,
 
 // setUserGroupTx adds a user to a specific group in the database.
 // It checks if the user is locked and returns an error if the operation is not allowed.
-func setUserGroupTx(ctx context.Context,
+func SetUserGroupTx(ctx context.Context,
 	tx pgx.Tx,
 	user *users.User,
 	groupID uuid.UUID,
@@ -1331,7 +1247,7 @@ func CreateUserFromOAuth2(ctx context.Context,
 
 func FindAuthProviderByName(ctx context.Context, name string) (*users.AuthProvider, error) {
 
-	txRun := sysdb.NewTxRun(pool)
+	txRun := sysdb.NewTxRun(Pool)
 
 	authProvider := users.AuthProvider{}
 
@@ -1361,7 +1277,7 @@ func AddUserAuthProvider(ctx context.Context,
 	user *users.User,
 	authProvider *users.AuthProvider) error {
 
-	txRun := sysdb.NewTxRun(pool)
+	txRun := sysdb.NewTxRun(Pool)
 
 	err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx,
@@ -1415,7 +1331,7 @@ func CreateUser(ctx context.Context,
 
 	user := &users.User{}
 
-	txRun := sysdb.NewTxRun(pool)
+	txRun := sysdb.NewTxRun(Pool)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 
@@ -1462,7 +1378,7 @@ func CreateUser(ctx context.Context,
 			}
 
 			// Give user standard role and ability to login
-			if err := setUserGroupTx(ctx, tx, user, group.ID, admin); err != nil {
+			if err := SetUserGroupTx(ctx, tx, user, group.ID, admin); err != nil {
 				log.Debug().Msgf("error adding user to group %s %v", email, err)
 				return err
 			}
@@ -1504,7 +1420,7 @@ func LoginTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, client *client.Cl
 
 // Logout updates the most recent login record for the given user to set the logged_out_at timestamp and logout reason.
 func Logout(ctx context.Context, userID uuid.UUID, reason string) error {
-	txRun := sysdb.NewTxRun(pool)
+	txRun := sysdb.NewTxRun(Pool)
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return LogoutTx(ctx, tx, userID, reason)
