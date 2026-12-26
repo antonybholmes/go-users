@@ -25,7 +25,6 @@ func NewSessionStore(opts sessions.Options) *SessionStore {
 
 // CreateSession creates a new session for the given user ID and stores it in the session store.
 func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
-
 	log.Info().Msgf("Creating session for user %v", userID)
 
 	sess := sessions.Default(c)
@@ -67,8 +66,7 @@ func (s *SessionStore) ReadSessionData(c *gin.Context) (*SessionData, error) {
 	}
 
 	var sessionInfo SessionData
-	err := json.Unmarshal(raw.([]byte), &sessionInfo)
-	if err != nil {
+	if err := json.Unmarshal(raw.([]byte), &sessionInfo); err != nil {
 		return nil, err
 	}
 
@@ -80,6 +78,7 @@ func (s *SessionStore) ReadSessionData(c *gin.Context) (*SessionData, error) {
 func (s *SessionStore) Delete(c *gin.Context) error {
 	session := sessions.Default(c)
 	session.Delete(SessionKey)
+
 	if err := session.Save(); err != nil {
 		c.Error(err)
 		return err

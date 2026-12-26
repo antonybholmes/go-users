@@ -76,31 +76,6 @@ func (tz *Timezone) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// func (tz Timezone) Value() (driver.Value, error) {
-// 	if tz.Location == nil {
-// 		return "", nil
-// 	}
-// 	return tz.Location.String(), nil
-// }
-
-// func (tz *Timezone) Scan(value any) error {
-// 	// We allow nil values to represent no timezone.
-// 	if value == nil {
-// 		//tz.Location = time.UTC
-// 		return nil
-// 	}
-// 	s, ok := value.(string)
-// 	if !ok {
-// 		return fmt.Errorf("expected string for Timezone, got %T", value)
-// 	}
-// 	loc, err := time.LoadLocation(s)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	tz.Location = loc
-// 	return nil
-// }
-
 func (tz *Timezone) TextValue() (pgtype.Text, error) {
 	if tz == nil || tz.Location == nil {
 		return pgtype.Text{Valid: false}, nil // Stores SQL NULL
@@ -129,6 +104,7 @@ func (l *Location) Copy() *Location {
 	if l == nil {
 		return nil
 	}
+
 	c := *l
 	c.Timezone = l.Timezone.Copy()
 	return &c

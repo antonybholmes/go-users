@@ -50,13 +50,6 @@ type (
 )
 
 const (
-
-	//RoleSuper = "root::*:*"
-	//RoleAdmin = "admin::*:*"
-	//RoleUser  = "user:*"
-	//RoleWebLogin = "login::web:login"
-	//RoleRdfRead  = "rdf:read:*"
-
 	AdminPermission    = "*:*"
 	WebLoginPermission = "web:login"
 
@@ -122,41 +115,6 @@ func UserHasWebLoginPermission(ac *AccessControl) bool {
 		return permission == WebLoginPermission
 	})
 }
-
-// func FlattenGroups(groups []*RBACGroup) []string {
-// 	ret := make([]string, 0, len(groups))
-
-// 	for _, g := range groups {
-// 		for _, r := range g.Roles {
-// 			for _, p := range r.Permissions {
-// 				ret = append(ret, fmt.Sprintf("%s::%s::%s:%s", g.Name, r.Name, p.Resource, p.Action))
-// 			}
-// 		}
-// 	}
-
-// 	return ret
-// }
-
-// Return just the unique role:permission strings from groups
-// func FlattenRolePermissionsFromGroups(groups []*RBACGroup) *sys.StringSet {
-// 	roles := sys.NewStringSet()
-
-// 	for _, g := range groups {
-// 		for _, r := range g.Roles {
-// 			for _, p := range r.Permissions {
-// 				roles.Add(FormatRole(r.Name, p.Resource, p.Action))
-// 			}
-// 		}
-// 	}
-
-// 	//ret := make([]string, 0, roles.Len())
-
-// 	//ret = append(ret, roles.Keys()...)
-
-// 	//slices.Sort(ret)
-
-// 	return roles //.Keys()
-// }
 
 func FlattenRole(role *RBACRole) string {
 	items := make([]string, 0, len(role.Permissions))

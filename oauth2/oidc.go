@@ -249,8 +249,6 @@ func fetchOIDCConfig(ctx context.Context, url string) (*OIDCConfig, error) {
 		return nil, middleware.NewTokenError("jwks_uri not found in OIDC configuration")
 	}
 
-	//log.Debug().Msgf("Fetched JWKS URI: %s", cfg.JWKSURI)
-
 	// Return the JWKS URI
 	return &cfg, nil
 }

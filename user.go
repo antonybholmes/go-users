@@ -128,18 +128,6 @@ func CheckPasswordsMatch(hashedPassword string, plainPwd string) error {
 	return nil
 }
 
-// func userHasRole(groups []*RBACGroup, f func(roles *sys.StringSet) bool) bool {
-// 	roles := sys.NewStringSet()
-
-// 	for _, g := range groups {
-// 		for _, r := range g.Roles {
-// 			roles.Add(r.Name)
-// 		}
-// 	}
-
-// 	return f(roles)
-// }
-
 func HashPassword(password string) string {
 	if password == "" {
 		return ""
@@ -207,22 +195,6 @@ func CheckPassword(password string) error {
 
 	return nil
 }
-
-// Make sure password meets requirements
-// func CheckUsername(username string) error {
-// 	if len(username) < MinNameLength {
-// 		return NewAccountError(fmt.Sprintf("username %s must be at least %d characters", username, MinNameLength))
-// 	}
-
-// 	log.Debug().Msgf("checking username: %s %v", username, EmailRegex.MatchString(username))
-
-// 	// if either a valid username or email, it's ok
-// 	if UsernameRegex.MatchString(username) || EmailRegex.MatchString(username) {
-// 		return nil
-// 	}
-
-// 	return NewAccountError(username + " is an invalid username")
-// }
 
 // Make sure name meets requirements which is either a personal name or email address
 // There is no requirement for a name to be provided and no minimum length

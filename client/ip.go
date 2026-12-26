@@ -21,7 +21,7 @@ const (
 
 var (
 	cachedDevIP netip.Addr
-	devIPOnce   sync.Once
+	once        sync.Once
 )
 
 func GetRealClientIP(c *gin.Context) (netip.Addr, error) {
@@ -48,7 +48,7 @@ func GetRealClientIP(c *gin.Context) (netip.Addr, error) {
 		log.Debug().Msgf("substituting dev IP for local/private request")
 
 		// Otherwise auto-fetch your ISP's public IP once and cache it
-		devIPOnce.Do(func() {
+		once.Do(func() {
 			client := &http.Client{Timeout: 2 * time.Second}
 			resp, err := client.Get(IPifyURL)
 			if err == nil {

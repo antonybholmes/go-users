@@ -72,9 +72,9 @@ func NewValidator(c *gin.Context) *Validator {
 func (v *Validator) Ok() (*Validator, error) {
 	if v.Err != nil {
 		return nil, v.Err
-	} else {
-		return v, nil
 	}
+
+	return v, nil
 }
 
 // If the validator does not encounter errors, it will run the success function
@@ -102,13 +102,12 @@ func (v *Validator) ParseSignInRequestBody() *Validator {
 	if v.UserBodyReq == nil {
 		var req users.UserBodyReq
 
-		err := v.c.ShouldBindJSON(&req)
-
-		if err != nil {
+		if err := v.c.ShouldBindJSON(&req); err != nil {
 			v.Err = err
-		} else {
-			v.UserBodyReq = &req
+			return v
 		}
+
+		v.UserBodyReq = &req
 	}
 
 	return v
@@ -116,9 +115,7 @@ func (v *Validator) ParseSignInRequestBody() *Validator {
 
 func (v *Validator) CheckEmail() *Validator {
 
-	v.ParseSignInRequestBody()
-
-	if v.Err != nil {
+	if _, err := v.ParseSignInRequestBody().Ok(); err != nil {
 		return v
 	}
 
@@ -128,7 +125,6 @@ func (v *Validator) CheckEmail() *Validator {
 }
 
 func (v *Validator) CheckClientInfo() *Validator {
-
 	if v.Err != nil {
 		return v
 	}
@@ -137,6 +133,7 @@ func (v *Validator) CheckClientInfo() *Validator {
 
 	if err != nil {
 		v.Err = err
+		return v
 	}
 
 	v.ClientInfo = clientInfo
@@ -145,7 +142,6 @@ func (v *Validator) CheckClientInfo() *Validator {
 }
 
 func (v *Validator) LoadAuthUserFromBodyID() *Validator {
-
 	if v.Err != nil {
 		return v
 	}
@@ -154,17 +150,16 @@ func (v *Validator) LoadAuthUserFromBodyID() *Validator {
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
-	} else {
-		v.User = authUser
+		return v
 	}
+
+	v.User = authUser
 
 	return v
 }
 
 func (v *Validator) LoadAuthUserFromEmail() *Validator {
-	v.CheckEmail()
-
-	if v.Err != nil {
+	if _, err := v.CheckEmail().Ok(); err != nil {
 		return v
 	}
 
@@ -172,9 +167,10 @@ func (v *Validator) LoadAuthUserFromEmail() *Validator {
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
-	} else {
-		v.User = authUser
+		return v
 	}
+
+	v.User = authUser
 
 	return v
 }
@@ -224,20 +220,20 @@ func (v *Validator) UserIsLoaded() *Validator {
 
 	if v.User == nil {
 		v.Err = users.NewAccountError("no auth user")
+		return v
 	}
 
 	return v
 }
 
 func (v *Validator) UserHasVerifiedEmailAddress() *Validator {
-	v.UserIsLoaded()
-
-	if v.Err != nil {
+	if _, err := v.UserIsLoaded().Ok(); err != nil {
 		return v
 	}
 
 	if v.User.EmailVerifiedAt == nil {
 		v.Err = users.NewAccountError("email address not verified")
+		return v
 	}
 
 	return v
@@ -271,14 +267,11 @@ func (v *Validator) LoadTokenClaims() *Validator {
 // be nested in other call backs that may have already extracted the claims
 // without having to repeat this part.
 func (v *Validator) LoadAuthUserFromToken() *Validator {
-	v.LoadTokenClaims()
-
-	if v.Err != nil {
+	if _, err := v.LoadTokenClaims().Ok(); err != nil {
 		return v
 	}
 
 	userID, err := uuid.Parse(v.Claims.Subject)
-
 	if err != nil {
 		v.Err = err
 		return v
@@ -286,7 +279,6 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 
 	// Check cache first
 	user, ok := usercache.Get(v.c.Request.Context(), userID)
-
 	if ok {
 		v.User = user
 		return v
@@ -296,23 +288,21 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
-	} else {
-		v.User = user
+		return v
 	}
+
+	v.User = user
 
 	return v
 }
 
 // LoadBasicUserFromToken loads a minimal user object from the token claims, including ID and Email.
 func (v *Validator) LoadBasicUserFromToken() *Validator {
-	v.LoadTokenClaims()
-
-	if v.Err != nil {
+	if _, err := v.LoadTokenClaims().Ok(); err != nil {
 		return v
 	}
 
 	userId, err := uuid.Parse(v.Claims.Subject)
-
 	if err != nil {
 		v.Err = err
 		return v
@@ -324,14 +314,13 @@ func (v *Validator) LoadBasicUserFromToken() *Validator {
 }
 
 func (v *Validator) CheckIsValidRefreshToken() *Validator {
-	v.LoadTokenClaims()
-
-	if v.Err != nil {
+	if _, err := v.LoadTokenClaims().Ok(); err != nil {
 		return v
 	}
 
 	if v.Claims.Type != users.TokenTypeRefresh {
 		v.Err = middleware.NewTokenError("no refresh token")
+		return v
 	}
 
 	return v
@@ -339,14 +328,13 @@ func (v *Validator) CheckIsValidRefreshToken() *Validator {
 }
 
 func (v *Validator) CheckIsValidAccessToken() *Validator {
-	v.LoadTokenClaims()
-
-	if v.Err != nil {
+	if _, err := v.LoadTokenClaims().Ok(); err != nil {
 		return v
 	}
 
 	if v.Claims.Type != users.TokenTypeAccess {
 		v.Err = middleware.NewTokenError("no access token")
+		return v
 	}
 
 	return v
@@ -428,9 +416,7 @@ func (v *Validator) CheckUUIDParam() *Validator {
 
 // Load user from /:id/ URI parameter.
 func (v *Validator) LoadAuthUserFromID() *Validator {
-	v.CheckUUIDParam()
-
-	if v.Err != nil {
+	if _, err := v.CheckUUIDParam().Ok(); err != nil {
 		return v
 	}
 
@@ -438,9 +424,10 @@ func (v *Validator) LoadAuthUserFromID() *Validator {
 
 	if err != nil {
 		v.Err = users.ErrUserDoesNotExist
-	} else {
-		v.User = authUser
+		return v
 	}
+
+	v.User = authUser
 
 	return v
 }

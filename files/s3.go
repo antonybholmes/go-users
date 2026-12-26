@@ -221,9 +221,6 @@ func (s *UserS3DBStore) InsertS3ObjectTx(ctx context.Context,
 		"file_id":    file.ID,
 		"bucket_id":  bucket.ID,
 		"object_key": file.S3Object.Key,
-		//"filename":     object.File.Filename,
-		//"content_type": object.ContentType,
-		//"size_bytes":   object.Size,
 	}
 
 	if _, err := tx.Exec(ctx, InsertObjectSql, args); err != nil {

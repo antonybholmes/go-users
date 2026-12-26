@@ -70,6 +70,7 @@ func (t *Permission) MarshalJSON() ([]byte, error) {
 	if t == nil {
 		return json.Marshal("")
 	}
+
 	return json.Marshal(t.String())
 }
 

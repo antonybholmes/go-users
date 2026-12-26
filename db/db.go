@@ -584,7 +584,7 @@ func AddAccessControlToUserTx(ctx context.Context,
 	tx pgx.Tx,
 	admin bool,
 	user *users.User) error {
-	ac, err := userAccessControlTx(ctx,
+	ac, err := UserAccessControlTx(ctx,
 		tx,
 		admin,
 		user.ID)
@@ -707,7 +707,7 @@ func UserAccessControl(ctx context.Context, admin bool, user *users.User) (*user
 
 	if err := txRun.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		ac, err = userAccessControlTx(ctx, tx, admin, user.ID)
+		ac, err = UserAccessControlTx(ctx, tx, admin, user.ID)
 		return err
 	}); err != nil {
 		return nil, err
@@ -732,11 +732,11 @@ func AdminAccessControl(ctx context.Context) (*users.AccessControl, error) {
 	return ac, nil
 }
 
-func userAccessControlTx(ctx context.Context,
+func UserAccessControlTx(ctx context.Context,
 	tx pgx.Tx,
 	admin bool,
 	userID uuid.UUID) (*users.AccessControl, error) {
-	return accessControlTx(ctx,
+	return AccessControlTx(ctx,
 		tx,
 		UserAccessControlSQL,
 		pgx.NamedArgs{"id": userID},
@@ -745,14 +745,14 @@ func userAccessControlTx(ctx context.Context,
 
 func adminAccessControlTx(ctx context.Context,
 	tx pgx.Tx) (*users.AccessControl, error) {
-	return accessControlTx(ctx, tx, AccessControlSQL, pgx.NamedArgs{}, true)
+	return AccessControlTx(ctx, tx, AccessControlSQL, pgx.NamedArgs{}, true)
 }
 
-// accessControlTx retrieves the access control information for a user within a transaction context.
+// AccessControlTx retrieves the access control information for a user within a transaction context.
 // This is the list of groups, roles, and permissions associated with the user.
 // If the user has already loaded access control information, it will be returned directly so
 // that we don't have to query the database again.
-func accessControlTx(ctx context.Context,
+func AccessControlTx(ctx context.Context,
 	tx pgx.Tx,
 	sql string,
 	args pgx.NamedArgs,
@@ -761,7 +761,7 @@ func accessControlTx(ctx context.Context,
 	rows, err := tx.Query(ctx, sql, args)
 
 	if err != nil {
-		return nil, fmt.Errorf("user roles not found")
+		return nil, fmt.Errorf("user roles not found: %v", err)
 	}
 
 	defer rows.Close()
@@ -830,34 +830,6 @@ func accessControlTx(ctx context.Context,
 
 	return ac, nil
 }
-
-// func  Roles(ctx context.Context) ([]*users.RBACRole, error) {
-
-// 	rows, err := pool.Query(ctx, RolesSql)
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	defer rows.Close()
-
-// 	var roles []*RBACRole
-
-// 	for rows.Next() {
-// 		var role users.RBACRole
-// 		err := rows.Scan(&role.ID,
-// 			&role.Name,
-// 			&role.Description)
-
-// 		if err != nil {
-// 			return nil, err
-// 		}
-
-// 		roles = append(roles, &role)
-// 	}
-
-// 	return roles, nil
-// }
 
 func FindRoleByName(ctx context.Context, name string) (*users.RBACRole, error) {
 
@@ -936,22 +908,6 @@ func SetEmailIsVerified(ctx context.Context, user *users.User) (*time.Time, erro
 	return emailVerifiedAt, nil
 }
 
-// func  SetUsername(ctx context.Context, user *User, username string, adminMode bool) (string, error) {
-// 	if !adminMode && user.IsLocked {
-// 		return "", NewAccountError("account is locked and cannot be edited")
-// 	}
-
-// 	_, err := Pool.Exec(ctx, SetUsernameSql, pgx.NamedArgs{"username": username, "id": user.ID})
-
-// 	if err != nil {
-// 		return "", NewAccountError("could not update username")
-// 	}
-
-// 	user.Username = username
-
-// 	return username, err
-// }
-
 func SetPassword(ctx context.Context,
 	user *users.User,
 	password string,
@@ -995,11 +951,9 @@ func SetPasswordTx(ctx context.Context,
 		hash = users.HashPassword(password)
 	}
 
-	_, err = tx.Exec(ctx,
+	if _, err = tx.Exec(ctx,
 		SetPasswordSql,
-		pgx.NamedArgs{"password": hash, "id": user.ID})
-
-	if err != nil {
+		pgx.NamedArgs{"password": hash, "id": user.ID}); err != nil {
 		return "", users.NewAccountError("could not update password")
 	}
 
@@ -1206,13 +1160,6 @@ func CreateUserFromSignup(ctx context.Context,
 	location *client.ClientInfo,
 ) (*users.User, error) {
 
-	// The default username is email address unless a username is provided
-	// userName := email.Address
-
-	// if user.Username != "" {
-	// 	userName = user.Username
-	// }
-
 	// assume email is not verified
 	return CreateUser(ctx,
 		user.Email,
@@ -1232,11 +1179,6 @@ func CreateUserFromOAuth2(ctx context.Context,
 	pictureUrl *web.CustomURL,
 	authProvider string,
 	clientInfo *client.ClientInfo) (*users.User, error) {
-	//authUser, err := FindUserByEmail(email)
-
-	//if err == nil {
-	//	return authUser, nil
-	//}
 
 	log.Debug().Msgf("create user from oauth2 %s %s %s", email, name, pictureUrl)
 
@@ -1438,6 +1380,7 @@ func LogoutTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, reason string) e
 			"logout_reason": reason,
 		},
 	)
+
 	return err
 }
 
