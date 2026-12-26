@@ -8,14 +8,14 @@ replace github.com/antonybholmes/go-web => ../go-web
 
 require (
 	github.com/MicahParks/keyfunc/v3 v3.9.2
-	github.com/antonybholmes/go-sys v0.0.0-20261221174702-1c6fde487aeb
-	github.com/antonybholmes/go-web v0.0.0-20261221174636-96a47656af0c
+	github.com/antonybholmes/go-sys v0.0.0-20261225235732-f3fe248be040
+	github.com/antonybholmes/go-web v0.0.0-20261225213113-f50b8107b052
 	github.com/gin-contrib/sessions v1.1.5
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
-	github.com/oschwald/geoip2-golang/v2 v2.5.0
+	github.com/oschwald/geoip2-golang/v2 v2.6.1
 	github.com/redis/go-redis/v9 v9.24.1
 	golang.org/x/crypto v0.62.0
 )
@@ -36,7 +36,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.53.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssm v1.84.3 // indirect
 	github.com/aws/smithy-go v1.28.11 // indirect
-	github.com/bytedance/gopkg v0.1.4 // indirect
+	github.com/bytedance/gopkg v0.2.0 // indirect
 	github.com/bytedance/sonic v1.16.0 // indirect
 	github.com/bytedance/sonic/loader v0.5.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
@@ -64,7 +64,7 @@ require (
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.2 // indirect
-	github.com/oschwald/maxminddb-golang/v2 v2.10.0 // indirect
+	github.com/oschwald/maxminddb-golang/v2 v2.10.1 // indirect
 	github.com/panjf2000/ants v1.3.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect

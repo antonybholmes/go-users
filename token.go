@@ -70,11 +70,11 @@ type (
 
 	TokenCreator struct {
 		tokenSigner    TokenSigner
+		issuer         string
+		audience       jwt.ClaimStrings
 		accessTokenTTL time.Duration
 		otpTokenTTL    time.Duration
 		shortTTL       time.Duration
-		issuer         string
-		audience       jwt.ClaimStrings
 	}
 
 	RSATokenSigner struct {
