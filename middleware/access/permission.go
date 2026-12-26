@@ -31,11 +31,7 @@ func (p *Permission) Equals(other Permission) bool {
 
 // WildcardMatches checks if the permission matches another permission with possible wildcards.
 func (p *Permission) WildcardMatches(other *Permission) bool {
-	if other == nil {
-		return false
-	}
-
-	if other.Resource == "*" || other.Action == "*" {
+	if (other != nil) && (other.Resource == "*" || other.Action == "*") {
 		return true
 	}
 

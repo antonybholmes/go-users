@@ -48,5 +48,4 @@ func SignOut(c *gin.Context) {
 	sess.Clear()
 	sess.Options(SessionOptsClear) //.SESSION_OPT_ZERO)
 	sess.Save()                    //c.Request(), c.Response())
-
 }

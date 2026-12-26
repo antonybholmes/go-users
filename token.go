@@ -118,13 +118,13 @@ func ParseToken(c *gin.Context) (string, error) {
 	}
 
 	// Split the token (format: "Bearer <token>")
-	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+	s := strings.TrimPrefix(authHeader, "Bearer ")
 
-	if tokenString == authHeader {
+	if s == authHeader {
 		return "", middleware.NewTokenError("malformed token")
 	}
 
-	return tokenString, nil
+	return s, nil
 }
 
 func NewTokenCreator(tokenSigner TokenSigner,
@@ -193,7 +193,7 @@ func (tc *TokenCreator) AccessToken(c *gin.Context,
 // If we are creating a new access token using the permissions of the current
 // token
 func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
-	userId uuid.UUID,
+	userID uuid.UUID,
 	email *webforms.EmailAddress,
 	audience jwt.ClaimStrings,
 	permissions []string) (string, error) {
@@ -201,7 +201,7 @@ func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 		Email:            email,
 		Type:             TokenTypeAccess,
 		Permissions:      permissions,
-		RegisteredClaims: tc.defaultClaimsWithTTL(userId, tc.accessTokenTTL)}
+		RegisteredClaims: tc.defaultClaimsWithTTL(userID, tc.accessTokenTTL)}
 
 	return tc.tokenSigner.Sign(claims)
 }
@@ -261,7 +261,7 @@ func (tc *TokenCreator) MakeResetEmailToken(c *gin.Context,
 }
 
 func (tc *TokenCreator) MakePasswordlessToken(c *gin.Context,
-	userId uuid.UUID,
+	userID uuid.UUID,
 	audience jwt.ClaimStrings,
 	redirectUrl string) (string, error) {
 	claims := AuthUserJWTClaims{
@@ -275,7 +275,7 @@ func (tc *TokenCreator) MakePasswordlessToken(c *gin.Context,
 		// account page because then they have to click on the page they want again
 		// which is annoying UI.
 		Url:              redirectUrl,
-		RegisteredClaims: tc.defaultClaimsWithTTL(userId, tc.shortTTL),
+		RegisteredClaims: tc.defaultClaimsWithTTL(userID, tc.shortTTL),
 	}
 
 	return tc.tokenSigner.Sign(claims)
@@ -296,20 +296,20 @@ func (tc *TokenCreator) OTPToken(c *gin.Context,
 
 // Generate short lived tokens for one time passcode use.
 func (tc *TokenCreator) ShortTimeToken(c *gin.Context,
-	publicId uuid.UUID,
+	publicID uuid.UUID,
 	audience jwt.ClaimStrings,
 	tokenType string) (string, error) {
-	return tc.BasicToken(c, publicId, audience, tokenType, tc.shortTTL)
+	return tc.BasicToken(c, publicID, audience, tokenType, tc.shortTTL)
 }
 
 func (tc *TokenCreator) BasicToken(c *gin.Context,
-	userId uuid.UUID,
+	userID uuid.UUID,
 	audience jwt.ClaimStrings,
 	tokenType string,
 	ttl time.Duration) (string, error) {
 	claims := AuthUserJWTClaims{
 		Type:             tokenType,
-		RegisteredClaims: tc.defaultClaimsWithTTL(userId, ttl),
+		RegisteredClaims: tc.defaultClaimsWithTTL(userID, ttl),
 	}
 
 	return tc.tokenSigner.Sign(claims)

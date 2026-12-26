@@ -112,7 +112,6 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 	}
 
 	issuer, err := claims.GetIssuer()
-
 	if err != nil {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid issuer claim: %v", err))
 	}
@@ -120,37 +119,31 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 	issuer = strings.TrimRight(issuer, "/")
 
 	audience, err := claims.GetAudience()
-
 	if err != nil {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid audience claim: %v", err))
 	}
 
 	expiresAt, err := claims.GetExpirationTime()
-
 	if err != nil {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid exp claim: %v", err))
 	}
 
 	issuedAt, err := claims.GetIssuedAt()
-
 	if err != nil {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid iat claim: %v", err))
 	}
 
 	notBefore, err := claims.GetNotBefore()
-
 	if err != nil {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid nbf claim: %v", err))
 	}
 
 	email, err := getStringClaim(claims, v.EmailClaim)
-
 	if err != nil {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid email claim: %v", err))
 	}
 
 	name, err := getStringClaim(claims, v.NameClaim)
-
 	if err != nil {
 		return nil, middleware.NewTokenError(fmt.Sprintf("invalid name claim: %v", err))
 	}
@@ -232,14 +225,12 @@ func fetchOIDCConfig(ctx context.Context, url string) (*OIDCConfig, error) {
 
 	// Create an HTTP request with context
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-
 	if err != nil {
 		return nil, err
 	}
 
 	// Execute the request
 	resp, err := http.DefaultClient.Do(req)
-
 	if err != nil {
 		return nil, err
 	}
