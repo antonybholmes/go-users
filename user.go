@@ -18,9 +18,9 @@ import (
 
 type (
 	JwtInfo struct {
-		Type    string    `json:"type"`
-		Expires string    `json:"expires"`
-		UserID  uuid.UUID `json:"userId"`
+		Type      string    `json:"type"`
+		ExpiresAt time.Time `json:"expires"`
+		UserID    uuid.UUID `json:"userId"`
 	}
 
 	AuthProvider sysdb.UUIDEntity
