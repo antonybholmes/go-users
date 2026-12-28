@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/antonybholmes/go-sys/collections"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
 
 	"github.com/antonybholmes/go-web"
@@ -115,13 +115,13 @@ func makeWildcardRuleKey(method MethodType, tokenType string, audience jwt.Claim
 func NewRuleEngine(filename string) *RuleEngine {
 	data, err := os.ReadFile(filename)
 	if err != nil {
-		log.Fatal().Msgf("read access rules file: %v", err)
+		env.Fatal().Msgf("read access rules file: %v", err)
 	}
 
 	// Load the rules from the JSON data into the RuleEngine
 	var rules RuleSet
 	if err := json.Unmarshal(data, &rules); err != nil {
-		log.Fatal().Msgf("unmarshal access rules file: %v", err)
+		env.Fatal().Msgf("unmarshal access rules file: %v", err)
 	}
 
 	re := RuleEngine{
@@ -173,7 +173,7 @@ func NewRuleEngine(filename string) *RuleEngine {
 		}
 	}
 
-	log.Info().Msgf("Loaded %d access rules from %s", len(rules.Rules), filename)
+	env.Info().Msgf("Loaded %d access rules from %s", len(rules.Rules), filename)
 
 	return &re
 }
@@ -183,7 +183,7 @@ func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 	tokenType string,
 	audience jwt.ClaimStrings,
 	path string) (collections.Set[string], error) {
-	log.Debug().Msgf("GetWildCardRoles: method=%s, tokenType=%s, path=%s", method, tokenType, path)
+	env.Debug().Msgf("GetWildCardRoles: method=%s, tokenType=%s, path=%s", method, tokenType, path)
 
 	key := makeWildcardRuleKey(method, tokenType, audience)
 
@@ -224,7 +224,7 @@ func (re *RuleEngine) getPermissionsFromExactPath(path string,
 	method MethodType,
 	authUserClaims *users.AuthUserJWTClaims) (collections.Set[string], error) {
 
-	log.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, authUserClaims.Type, path)
+	env.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, authUserClaims.Type, path)
 
 	key := makeExactPathRuleKey(method, authUserClaims.Type, authUserClaims.Audience, path)
 
@@ -260,7 +260,7 @@ func (re *RuleEngine) IsAccessAllowed(path string,
 
 	// Admin has access to everything so don't need to check permissions specifically.
 	if users.HasAdminPermission(token.Permissions) {
-		log.Debug().Msgf("access allowed for admin permissions %v", token.Permissions)
+		env.Debug().Msgf("access allowed for admin permissions %v", token.Permissions)
 		return nil
 	}
 
@@ -275,7 +275,7 @@ func (re *RuleEngine) IsAccessAllowed(path string,
 		return NewAccessRuleError("no matching roles")
 	}
 
-	log.Debug().Msgf("Access allowed for permissions %v", userPermissions)
+	env.Debug().Msgf("Access allowed for permissions %v", userPermissions)
 
 	return nil
 }

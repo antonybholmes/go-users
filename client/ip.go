@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/gin-gonic/gin"
 )
 
@@ -32,7 +32,7 @@ func GetRealClientIP(c *gin.Context) (netip.Addr, error) {
 		return netip.IPv4Unspecified(), fmt.Errorf("invalid IP address: %v", err)
 	}
 
-	log.Debug().Msgf("parsed client IP: %v, is loopback: %v, is private: %v", addr, addr.IsLoopback(), addr.IsPrivate())
+	env.Debug().Msgf("parsed client IP: %v, is loopback: %v, is private: %v", addr, addr.IsLoopback(), addr.IsPrivate())
 
 	// Only substitute in dev mode when the request comes from localhost/private LAN
 	if !strings.HasPrefix(os.Getenv("APP_ENV"), "prod") && (addr.IsLoopback() || addr.IsPrivate()) {
@@ -45,7 +45,7 @@ func GetRealClientIP(c *gin.Context) (netip.Addr, error) {
 			return addr, nil
 		}
 
-		log.Debug().Msgf("substituting dev IP for local/private request")
+		env.Debug().Msgf("substituting dev IP for local/private request")
 
 		// Otherwise auto-fetch your ISP's public IP once and cache it
 		once.Do(func() {

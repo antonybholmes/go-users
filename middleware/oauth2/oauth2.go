@@ -3,7 +3,7 @@ package oauth2
 import (
 	"crypto/rsa"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
@@ -66,7 +66,7 @@ func JWTClerkMiddleware(rsaPublicKey *rsa.PublicKey) gin.HandlerFunc {
 			return
 		}
 
-		log.Debug().Msgf("%v %s", claims, claims.Email)
+		env.Debug().Msgf("%v %s", claims, claims.Email)
 
 		// use pointer to token
 		c.Set("user", &claims)
@@ -90,7 +90,7 @@ func JWTSupabaseMiddleware(secret string) gin.HandlerFunc {
 
 		claims := users.SupabaseTokenClaims{}
 
-		log.Debug().Msgf("token %s", tokenString)
+		env.Debug().Msgf("token %s", tokenString)
 
 		if err = claimsParser.Parse(tokenString, &claims); err != nil {
 			c.Error(err)
@@ -98,7 +98,7 @@ func JWTSupabaseMiddleware(secret string) gin.HandlerFunc {
 			return
 		}
 
-		log.Debug().Msgf("%v %s %s", claims, claims.Email, claims.UserMetadata.DisplayName)
+		env.Debug().Msgf("%v %s %s", claims, claims.Email, claims.UserMetadata.DisplayName)
 
 		// use pointer to token
 		c.Set("user", &claims)

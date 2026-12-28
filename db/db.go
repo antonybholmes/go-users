@@ -8,8 +8,9 @@ import (
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
+	"github.com/rs/zerolog/log"
 
 	usercache "github.com/antonybholmes/go-users/cache/user"
 	"github.com/antonybholmes/go-users/client"
@@ -339,7 +340,7 @@ var (
 // It must be called before using any other functions in this package.
 func Init(p *pgxpool.Pool) {
 	if p == nil {
-		log.Fatal().Msg("userdb: Init called with nil pgxpool.Pool")
+		env.Fatal().Msg("userdb: Init called with nil pgxpool.Pool")
 	}
 
 	once.Do(func() {
@@ -377,7 +378,7 @@ func AdminUserList(ctx context.Context,
 			user := &users.User{}
 
 			if err := scanUser(rows, user); err != nil {
-				log.Debug().Msgf("users err %s", err)
+				env.Debug().Msgf("users err %s", err)
 				return err
 			}
 
@@ -562,7 +563,7 @@ func AddAuthProvidersToUserTx(ctx context.Context, tx pgx.Tx, admin bool, user *
 		user.Providers = append(user.Providers, provider)
 	}
 
-	log.Debug().Msgf("added auth providers to user %s, count %d", user.ID, len(user.Providers))
+	env.Debug().Msgf("added auth providers to user %s, count %d", user.ID, len(user.Providers))
 
 	return nil
 }
@@ -1180,7 +1181,7 @@ func CreateUserFromOAuth2(ctx context.Context,
 	authProvider string,
 	clientInfo *client.ClientInfo) (*users.User, error) {
 
-	log.Debug().Msgf("create user from oauth2 %s %s %s", email, name, pictureUrl)
+	env.Debug().Msgf("create user from oauth2 %s %s %s", email, name, pictureUrl)
 
 	// user does not exist so create. We trust oauth2 so run in admin mode to bypass locked check and set email as verified
 	return CreateUser(ctx, email, name, pictureUrl, true, authProvider, clientInfo, false)

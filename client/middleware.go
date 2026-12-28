@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 
 	"github.com/gin-gonic/gin"
 	"github.com/oschwald/geoip2-golang/v2"
@@ -26,7 +26,7 @@ func ClientInfoMiddleware(mmdb string) gin.HandlerFunc {
 		// We note the location error, but we store
 		// what was successfully determined so far
 		if err != nil {
-			log.Debug().Msgf("location error: %v", err)
+			env.Debug().Msgf("location error: %v", err)
 		}
 
 		// Store *time.Location in Gin context

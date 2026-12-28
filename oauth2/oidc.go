@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/middleware"
@@ -64,7 +64,7 @@ func NewOIDCVerifier(ctx context.Context,
 
 	oidcConfigURL := issuer + "/.well-known/openid-configuration"
 
-	log.Debug().Msgf("Fetching OIDC config from: %s", oidcConfigURL)
+	env.Debug().Msgf("Fetching OIDC config from: %s", oidcConfigURL)
 
 	// fetch the OIDC config to get the JWKS URI, since some providers like
 	// Auth0 have it at a different location and we don't want to hardcode it. T
@@ -95,7 +95,7 @@ func NewOIDCVerifier(ctx context.Context,
 func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 	claims := jwt.MapClaims{}
 
-	log.Debug().Msgf("Verifying token: %s", tokenString)
+	env.Debug().Msgf("Verifying token: %s", tokenString)
 
 	jwtToken, err := jwt.ParseWithClaims(
 		tokenString,
@@ -173,7 +173,7 @@ func (v *OIDCVerifier) Verify(tokenString string) (*OIDCClaims, error) {
 func (v *OIDCVerifier) verifyClaims(oidcClaims *OIDCClaims) (*OIDCClaims, error) {
 
 	// issuer match
-	log.Debug().Msgf("Verifying token issuer: expected=%s, got=%s", v.Issuer, oidcClaims.Issuer)
+	env.Debug().Msgf("Verifying token issuer: expected=%s, got=%s", v.Issuer, oidcClaims.Issuer)
 
 	if oidcClaims.Issuer != v.Issuer {
 		return nil, middleware.NewTokenError("invalid issuer")

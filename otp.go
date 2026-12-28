@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
 	webforms "github.com/antonybholmes/go-web/forms"
@@ -179,7 +179,7 @@ func (otp *OTP) getOTP(email *webforms.EmailAddress) (string, error) {
 func (otp *OTP) storeOTP(email *webforms.EmailAddress, code string) error {
 	key := makeOTPKey(email)
 
-	log.Debug().Msgf("otp %s %s %s", key, code, otp.ttl)
+	env.Debug().Msgf("otp %s %s %s", key, code, otp.ttl)
 
 	return otp.RedisClient.Set(otp.Context, key, code, otp.ttl).Err() // expires in 5 mins
 }
@@ -195,7 +195,7 @@ func (otp *OTP) ValidateOTP(email *webforms.EmailAddress, input string) error {
 
 	stored, err := otp.getOTP(email)
 
-	log.Debug().Msgf("validating %s %s %s", email, input, stored)
+	env.Debug().Msgf("validating %s %s %s", email, input, stored)
 
 	if err == redis.Nil {
 		return fmt.Errorf("no otp code found for email %s", email)

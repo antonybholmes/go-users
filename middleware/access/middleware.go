@@ -3,7 +3,7 @@ package access
 import (
 	"fmt"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
 
 	"github.com/antonybholmes/go-users/middleware"
@@ -21,7 +21,7 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 		// extract userToken from context
 		userToken, err := claimsParser.Parse(c)
 
-		log.Debug().Msgf("parsing user token: %v, err: %v", userToken, err)
+		env.Debug().Msgf("parsing user token: %v, err: %v", userToken, err)
 
 		if err != nil {
 			web.UnauthorizedResp(c, err)
@@ -40,7 +40,7 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 		if err = ruleEngine.IsAccessAllowed(c.FullPath(),
 			MethodType(c.Request.Method),
 			userToken); err != nil {
-			log.Debug().Msgf("access denied: %v", err)
+			env.Debug().Msgf("access denied: %v", err)
 			web.ForbiddenResp(c, err)
 			c.Abort()
 			return

@@ -10,7 +10,7 @@ import (
 	"uuid"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-users"
 
 	webforms "github.com/antonybholmes/go-web/forms"
@@ -250,7 +250,7 @@ func (s *UserFileS3ObjectStore) DownloadFile(ctx context.Context,
 
 	key = path.Join(s.S3ObjectPrefix, key)
 
-	log.Debug().
+	env.Debug().
 		Str("key", key).
 		Str("filepath", filepath).
 		Msg("Downloading file from S3")
@@ -259,7 +259,7 @@ func (s *UserFileS3ObjectStore) DownloadFile(ctx context.Context,
 		return "", fmt.Errorf("download file %s from S3: %w", key, err)
 	}
 
-	log.Debug().
+	env.Debug().
 		Str("key", key).
 		Str("filepath", filepath).
 		Msg("Downloaded file from S3")

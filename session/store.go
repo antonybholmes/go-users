@@ -6,7 +6,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 )
@@ -25,7 +25,7 @@ func NewSessionStore(opts sessions.Options) *SessionStore {
 
 // CreateSession creates a new session for the given user ID and stores it in the session store.
 func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
-	log.Info().Msgf("Creating session for user %v", userID)
+	env.Info().Msgf("Creating session for user %v", userID)
 
 	sess := sessions.Default(c)
 
@@ -59,7 +59,7 @@ func (s *SessionStore) CreateSession(c *gin.Context, userID uuid.UUID) error {
 func (s *SessionStore) ReadSessionData(c *gin.Context) (*SessionData, error) {
 	session := sessions.Default(c)
 
-	log.Debug().Msgf("Reading session info for key %v", SessionKey)
+	env.Debug().Msgf("Reading session info for key %v", SessionKey)
 	raw := session.Get(SessionKey)
 	if raw == nil {
 		return nil, fmt.Errorf("session not found for key %v", SessionKey)
@@ -70,7 +70,7 @@ func (s *SessionStore) ReadSessionData(c *gin.Context) (*SessionData, error) {
 		return nil, err
 	}
 
-	log.Debug().Msgf("Session info read for user %v", sessionInfo)
+	env.Debug().Msgf("Session info read for user %v", sessionInfo)
 
 	return &sessionInfo, nil
 }
