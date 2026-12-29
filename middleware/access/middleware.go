@@ -18,10 +18,10 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 	// create a function that extracts user from context
 
 	return func(c *gin.Context) {
-		// extract userToken from context
-		userToken, err := claimsParser.Parse(c)
+		// extract claims from context
+		claims, err := claimsParser.Parse(c)
 
-		env.Debug().Msgf("parsing user token: %v, err: %v", userToken, err)
+		env.Debug().Msgf("parsing user token: %v, err: %v", claims, err)
 
 		if err != nil {
 			web.UnauthorizedResp(c, err)
@@ -30,7 +30,7 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 		}
 
 		// check it is an access token
-		if userToken.Type != users.TokenTypeAccess {
+		if claims.Type != users.TokenTypeAccess {
 			web.ForbiddenResp(c, fmt.Errorf("invalid token type"))
 			c.Abort()
 			return
@@ -39,7 +39,7 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 		// Use the route engine to check access based on the path, user token type and the permissions in the token
 		if err = ruleEngine.IsAccessAllowed(c.FullPath(),
 			MethodType(c.Request.Method),
-			userToken); err != nil {
+			claims); err != nil {
 			env.Debug().Msgf("access denied: %v", err)
 			web.ForbiddenResp(c, err)
 			c.Abort()
@@ -47,7 +47,7 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 		}
 
 		// use pointer to token
-		c.Set("user", userToken)
+		c.Set("user", claims)
 
 		c.Next()
 

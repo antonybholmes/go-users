@@ -16,6 +16,11 @@ type (
 		sysdb.UUIDEntity
 		Location
 	}
+
+	InfoResp struct {
+		*ClientInfo
+		Arch string `json:"arch"`
+	}
 )
 
 func NewClientInfo(c *gin.Context) (*ClientInfo, error) {
