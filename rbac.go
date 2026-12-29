@@ -10,27 +10,9 @@ import (
 )
 
 type (
-
-	// RBACRole struct {
-	// 	Name        string   `json:"name"`
-	// 	Permissions []string `json:"permissions"`
-	// }
-
 	RBACEntity sysdb.UUIDEntity
 
 	RBACPermission RBACEntity
-
-	// RBACEntity struct {
-	// 	Id          string `json:"id"`
-	// 	Name        string `json:"name"`
-	// 	Description string `json:"description,omitempty"`
-	// }
-
-	// RBACPermission struct {
-	// 	RBACEntity
-	// 	//Resource string `json:"resource"`
-	// 	//Action   string `json:"action"`
-	// }
 
 	RBACRole struct {
 		RBACEntity
@@ -104,7 +86,7 @@ func userHasPermission(ac *AccessControl, f func(permission string) bool) bool {
 	return false
 }
 
-func UserIsSuper(ac *AccessControl) bool {
+func UserIsAdmin(ac *AccessControl) bool {
 	return userHasPermission(ac, func(permission string) bool {
 		return permission == AdminPermission
 	})
@@ -153,6 +135,20 @@ func FlattenRoles(roles []*RBACRole) string {
 	slices.Sort(ret)
 
 	return strings.Join(ret, ",")
+}
+
+func FlattenPermissions(permissions []*RBACPermission) []string {
+	if len(permissions) == 0 {
+		return nil
+	}
+
+	permissionSet := collections.NewSet[string]()
+
+	for _, rp := range permissions {
+		permissionSet.Add(rp.Name)
+	}
+
+	return collections.SortedKeys(permissionSet)
 }
 
 // func FormatPermission(permission string) string {

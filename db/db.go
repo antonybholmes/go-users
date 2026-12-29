@@ -438,7 +438,7 @@ func DeleteUser(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 
-		if users.UserIsSuper(user.AccessControl) {
+		if users.UserIsAdmin(user.AccessControl) {
 			return users.NewAccountError("cannot delete admin account")
 		}
 
