@@ -12,7 +12,6 @@ import (
 	"github.com/antonybholmes/go-users"
 	"github.com/rs/zerolog/log"
 
-	usercache "github.com/antonybholmes/go-users/cache/user"
 	"github.com/antonybholmes/go-users/client"
 	"github.com/antonybholmes/go-web"
 	webforms "github.com/antonybholmes/go-web/forms"
@@ -1108,8 +1107,6 @@ func SetUserGroupsTx(ctx context.Context,
 			return users.NewAccountError(fmt.Sprintf("could not add user to group %s: %v", group, err))
 		}
 	}
-
-	usercache.Delete(ctx, user.ID)
 
 	return nil
 }

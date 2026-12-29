@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 	"uuid"
@@ -9,13 +10,16 @@ import (
 	"github.com/jellydator/ttlcache/v3"
 
 	"github.com/antonybholmes/go-users/client"
+
+	sysdb "github.com/antonybholmes/go-sys/db"
+	userdb "github.com/antonybholmes/go-users/db"
 )
 
 type (
 	HistoryStore interface {
-		Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool)
-		Set(ctx context.Context, userID uuid.UUID, clients []*client.ClientInfo)
-		Delete(ctx context.Context, userID uuid.UUID)
+		Get(ctx context.Context, userID uuid.UUID, loginHistory int) ([]*client.ClientInfo, error)
+
+		Delete(ctx context.Context, userID uuid.UUID, loginHistory int)
 	}
 )
 
@@ -39,23 +43,39 @@ func Init(ttl time.Duration, capacity uint64) *ttlcache.Cache[uuid.UUID, []*clie
 	return instance
 }
 
-// Set adds or updates the given user in the cache with the default TTL.
-func Set(ctx context.Context, userID uuid.UUID, clients []*client.ClientInfo) {
-	instance.Set(userID, clients, ttlcache.DefaultTTL)
-}
-
 // Get retrieves the user with the given ID from the cache.
 // Returns the user and true if found, nil and false otherwise.
-func Get(ctx context.Context, userID uuid.UUID) ([]*client.ClientInfo, bool) {
-	item := instance.Get(userID)
-
-	if item == nil {
-		return nil, false
+func Get(ctx context.Context, userID uuid.UUID, loginHistory int) ([]*client.ClientInfo, error) {
+	if loginHistory <= 0 {
+		return nil, fmt.Errorf("invalid loginHistory: %d", loginHistory)
 	}
 
-	return item.Value(), true
+	item := instance.Get(userID)
+	var logins []*client.ClientInfo
+
+	if item == nil {
+		// If not found in cache, fetch a list from the db of fixed length and store it in the cache
+		logins, err := userdb.LoginHistory(ctx, userID, sysdb.MaxPageSize, false)
+		if err != nil {
+			return nil, err
+		}
+
+		// Cache the login history for future requests
+		instance.Set(userID, logins, ttlcache.DefaultTTL)
+	} else {
+		logins = item.Value()
+	}
+
+	// Limit the number of login history entries to the requested amount
+	logins = logins[:loginHistory]
+
+	return logins, nil
 }
 
+// Delete removes the cached login history for the given user and loginHistory.
+// If loginHistory is greater than 0, only that specific entry is deleted.
+// If loginHistory is 0 or less, all entries for the user are deleted.
 func Delete(ctx context.Context, userID uuid.UUID) {
+	// find all keys for this user and delete them
 	instance.Delete(userID)
 }

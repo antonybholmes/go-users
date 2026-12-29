@@ -8,13 +8,14 @@ import (
 	"uuid"
 
 	"github.com/antonybholmes/go-users"
+	userdb "github.com/antonybholmes/go-users/db"
 	"github.com/jellydator/ttlcache/v3"
 )
 
 type (
 	UserStore interface {
-		Get(ctx context.Context, userID uuid.UUID) (*users.User, bool)
-		Set(ctx context.Context, user *users.User)
+		Get(ctx context.Context, userID uuid.UUID) (*users.User, error)
+
 		Delete(ctx context.Context, userID uuid.UUID)
 	}
 )
@@ -46,22 +47,24 @@ func Stop() {
 	instance.Stop()
 }
 
-// Set adds or updates the given user in the cache with the default TTL.
-func Set(ctx context.Context, user *users.User) {
-	instance.Set(user.ID, user, ttlcache.DefaultTTL)
-
-}
-
 // Get retrieves the user with the given ID from the cache.
 // Returns the user and true if found, nil and false otherwise.
-func Get(ctx context.Context, userID uuid.UUID) (*users.User, bool) {
+func Get(ctx context.Context, userID uuid.UUID) (*users.User, error) {
 	item := instance.Get(userID)
 
-	if item == nil {
-		return nil, false
+	if item != nil {
+		return item.Value(), nil
 	}
 
-	return item.Value(), true
+	// cache miss, fetch from the database
+	user, err := userdb.FindUserByID(ctx, userID, false)
+	if err != nil {
+		return nil, err
+	}
+
+	instance.Set(user.ID, user, ttlcache.DefaultTTL)
+
+	return user, nil
 }
 
 func Delete(ctx context.Context, userID uuid.UUID) {

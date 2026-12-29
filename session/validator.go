@@ -196,16 +196,11 @@ func (v *Validator) LoadUserFromSession() *Validator {
 		return v
 	}
 
-	user, ok := usercache.Get(v.c.Request.Context(), sessionData.User)
+	user, err := usercache.Get(v.c.Request.Context(), sessionData.User)
 
-	if !ok {
-		user, err = userdb.FindUserByID(v.c.Request.Context(), sessionData.User, false)
-		if err != nil {
-			v.Err = users.ErrUserDoesNotExist
-			return v
-		}
-
-		usercache.Set(v.c.Request.Context(), user)
+	if err != nil {
+		v.Err = err
+		return v
 	}
 
 	v.User = user
@@ -278,16 +273,9 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 	}
 
 	// Check cache first
-	user, ok := usercache.Get(v.c.Request.Context(), userID)
-	if ok {
-		v.User = user
-		return v
-	}
-
-	user, err = userdb.FindUserByID(v.c.Request.Context(), userID, false)
-
+	user, err := usercache.Get(v.c.Request.Context(), userID)
 	if err != nil {
-		v.Err = users.ErrUserDoesNotExist
+		v.Err = err
 		return v
 	}
 

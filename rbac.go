@@ -137,20 +137,6 @@ func FlattenRoles(roles []*RBACRole) string {
 	return strings.Join(ret, ",")
 }
 
-func FlattenPermissions(permissions []*RBACPermission) []string {
-	if len(permissions) == 0 {
-		return nil
-	}
-
-	permissionSet := collections.NewSet[string]()
-
-	for _, rp := range permissions {
-		permissionSet.Add(rp.Name)
-	}
-
-	return collections.SortedKeys(permissionSet)
-}
-
 // func FormatPermission(permission string) string {
 // 	return fmt.Sprintf("%s:%s", permission.Resource, permission.Action)
 // }
