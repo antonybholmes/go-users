@@ -246,7 +246,6 @@ func (re *RuleEngine) GetRoutePermissions(path string,
 	path = normalizePath(path)
 
 	rules, err := re.getPermissionsFromExactPath(path, method, claimType, audience)
-
 	if err == nil {
 		return rules, nil
 	}

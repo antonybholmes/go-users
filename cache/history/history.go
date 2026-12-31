@@ -67,7 +67,7 @@ func Get(ctx context.Context, userID uuid.UUID, loginHistory int) ([]*client.Cli
 	}
 
 	// Limit the number of login history entries to the requested amount
-	logins = logins[:loginHistory]
+	logins = logins[:min(loginHistory, len(logins))]
 
 	return logins, nil
 }
