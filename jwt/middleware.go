@@ -1,4 +1,4 @@
-package middleware
+package jwt
 
 import (
 	"errors"
@@ -7,69 +7,9 @@ import (
 	"github.com/antonybholmes/go-users"
 
 	"github.com/antonybholmes/go-web"
-	webmiddleware "github.com/antonybholmes/go-web/middleware"
 
 	"github.com/gin-gonic/gin"
 )
-
-type (
-	UserJWTParser struct {
-		claimsParser webmiddleware.JwtClaimsParser
-	}
-)
-
-func GetUser(c *gin.Context) (*users.User, error) {
-	v, exists := c.Get("user")
-
-	if !exists {
-		return nil, errors.New("no user in context")
-	}
-
-	user := v.(*users.User)
-
-	return user, nil
-}
-
-// Uses the a generic claims parser to parse the JWT
-// stored in the bearer header specifically for AuthUserJwtClaims
-func NewUserJWTParser(claimsParser webmiddleware.JwtClaimsParser) *UserJWTParser {
-	return &UserJWTParser{claimsParser: claimsParser}
-}
-
-// Get the user claims from the bearer token in the request header.
-func (p *UserJWTParser) Parse(c *gin.Context) (*users.AuthUserJWTClaims, error) {
-	tokenString, err := users.ParseToken(c)
-
-	if err != nil {
-		return nil, err
-	}
-
-	claims := users.AuthUserJWTClaims{}
-
-	err = p.claimsParser.Parse(tokenString, &claims)
-
-	if err != nil {
-		return nil, err
-	}
-
-	return &claims, nil
-}
-
-// Handler for running directly as middleware
-func (p *UserJWTParser) Handler(c *gin.Context) {
-	claims, err := p.Parse(c)
-
-	if err != nil {
-		web.UserDoesNotExistResp(c)
-		return
-	}
-
-	// use pointer to token
-	c.Set("user", claims)
-
-	// Continue processing the request
-	c.Next()
-}
 
 // // Reads the token and parses the authorization JWT. If no jwt is present, aborts access.
 // // If jwt is present it is added to the context as "user", thus subsequent handlers can
@@ -94,12 +34,32 @@ func UserJWTMiddleware(claimsParser *UserJWTParser) gin.HandlerFunc {
 	}
 }
 
+// Given a JWT in the request, this middleware extracts the user from the cache
+// based on the subject in the JWT and adds it to the context as "user". If the
+// user cannot be found, it aborts the request.
+func AuthUserFromJWTMiddleware(claimsParser *UserJWTParser) gin.HandlerFunc {
+
+	return func(c *gin.Context) {
+
+		_, user, err := AuthUserFromJWT(c, claimsParser)
+		if err != nil {
+			return
+		}
+
+		// use pointer to token
+		c.Set("user", user)
+
+		// Continue processing the request
+		c.Next()
+	}
+}
+
 // checks that user exists in context and calls f with the claims
 // if it does which can be used to further validate it
 func checkJWTUserExistsMiddleware(c *gin.Context, f func(c *gin.Context, claims *users.AuthUserJWTClaims)) {
 
 	// user is a jwt
-	user, err := GetJWTUser(c)
+	user, err := GetJWTUserFromContext(c)
 
 	if err != nil {
 		web.UserDoesNotExistResp(c)
@@ -168,10 +128,8 @@ func JWTCanSigninMiddleware() gin.HandlerFunc {
 
 // Gets the JWT user claims from the context. Microservices
 // should expect to find the JWT claims in the user slot.
-func GetJWTUser(c *gin.Context) (*users.AuthUserJWTClaims, error) {
-
+func GetJWTUserFromContext(c *gin.Context) (*users.AuthUserJWTClaims, error) {
 	v, exists := c.Get("user")
-
 	if !exists {
 		return nil, errors.New("no user in context")
 	}
@@ -183,7 +141,7 @@ func GetJWTUser(c *gin.Context) (*users.AuthUserJWTClaims, error) {
 
 // Enforces that there is a JWT user with permissions and calls the supplied route function with it
 func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, user *users.AuthUserJWTClaims, isAdmin bool)) {
-	user, err := GetJWTUser(c)
+	user, err := GetJWTUserFromContext(c)
 
 	if err != nil {
 		c.Error(err)
@@ -198,4 +156,16 @@ func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, user *us
 	}
 
 	r(c, user, users.HasAdminPermission(user.Permissions))
+}
+
+func GetUser(c *gin.Context) (*users.User, error) {
+	v, exists := c.Get("user")
+
+	if !exists {
+		return nil, errors.New("no user in context")
+	}
+
+	user := v.(*users.User)
+
+	return user, nil
 }

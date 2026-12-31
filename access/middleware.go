@@ -1,12 +1,9 @@
 package access
 
 import (
-	"fmt"
-
 	"github.com/antonybholmes/go-sys/env"
-	"github.com/antonybholmes/go-users"
+	"github.com/antonybholmes/go-users/jwt"
 
-	"github.com/antonybholmes/go-users/middleware"
 	"github.com/antonybholmes/go-web"
 
 	"github.com/gin-gonic/gin"
@@ -14,14 +11,11 @@ import (
 
 // AccessTokenRulesMiddleware checks if the user has access based on the access token
 // and the rules defined in the rule engine.
-func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngine *RuleEngine) gin.HandlerFunc {
+func TokenRulesMiddleware(claimsParser *jwt.UserJWTParser, ruleEngine *RuleEngine) gin.HandlerFunc {
 	// create a function that extracts user from context
 
 	return func(c *gin.Context) {
-		// extract claims from context
-		claims, err := claimsParser.Parse(c)
-
-		env.Debug().Msgf("parsing user token: %v, err: %v", claims, err)
+		claims, user, err := jwt.AuthUserFromJWT(c, claimsParser)
 
 		if err != nil {
 			web.UnauthorizedResp(c, err)
@@ -29,17 +23,22 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 			return
 		}
 
-		// check it is an access token
-		if claims.Type != users.TokenTypeAccess {
-			web.ForbiddenResp(c, fmt.Errorf("invalid token type"))
-			c.Abort()
-			return
-		}
+		env.Debug().Msgf("parsing user token: %v, claims: %v, err: %v", user, claims, err)
+
+		// // check it is an access token
+		// if claims.Type != users.TokenTypeAccess {
+		// 	web.ForbiddenResp(c, fmt.Errorf("invalid token type"))
+		// 	c.Abort()
+		// 	return
+		// }
 
 		// Use the route engine to check access based on the path, user token type and the permissions in the token
-		if err = ruleEngine.IsAccessAllowed(c.FullPath(),
+		if err = ruleEngine.IsAccessAllowed(
+			c.FullPath(),
 			MethodType(c.Request.Method),
-			claims); err != nil {
+			claims.Type,
+			claims.Audience,
+			user); err != nil {
 			env.Debug().Msgf("access denied: %v", err)
 			web.ForbiddenResp(c, err)
 			c.Abort()
@@ -47,7 +46,7 @@ func AccessTokenRulesMiddleware(claimsParser *middleware.UserJWTParser, ruleEngi
 		}
 
 		// use pointer to token
-		c.Set("user", claims)
+		c.Set("user", user)
 
 		c.Next()
 

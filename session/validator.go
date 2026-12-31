@@ -256,6 +256,23 @@ func (v *Validator) LoadTokenClaims() *Validator {
 	return v
 }
 
+// LoadAuthUser loads the authenticated user from the context set by the middleware.
+func (v *Validator) LoadAuthUser() *Validator {
+	user, ok := v.c.Get(UserKey)
+	if !ok {
+		v.Err = errors.New("no user in context")
+		return v
+	}
+
+	v.User, ok = user.(*users.User)
+	if !ok {
+		v.Err = errors.New("invalid user in context")
+		return v
+	}
+
+	return v
+}
+
 // Extracts public id from token, checks user exists and calls success function.
 // If claims argument is nil, function will search for claims automatically.
 // If claims are supplied, this step is skipped. This is so this function can

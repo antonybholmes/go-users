@@ -222,11 +222,11 @@ func (re *RuleEngine) getPermissionsFromWildcardPath(method MethodType,
 // it returns an error.
 func (re *RuleEngine) getPermissionsFromExactPath(path string,
 	method MethodType,
-	authUserClaims *users.AuthUserJWTClaims) (collections.Set[string], error) {
+	claimType string, audience jwt.ClaimStrings) (collections.Set[string], error) {
 
-	env.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, authUserClaims.Type, path)
+	env.Debug().Msgf("GetExactRoles: method=%s, tokenType=%s, path=%s", method, claimType, path)
 
-	key := makeExactPathRuleKey(method, authUserClaims.Type, authUserClaims.Audience, path)
+	key := makeExactPathRuleKey(method, claimType, audience, path)
 
 	// Exact match rules, ideally all routes should be exact matches
 	rule, ok := re.rules[key]
@@ -240,37 +240,42 @@ func (re *RuleEngine) getPermissionsFromExactPath(path string,
 
 func (re *RuleEngine) GetRoutePermissions(path string,
 	method MethodType,
-	authUserClaims *users.AuthUserJWTClaims) (collections.Set[string], error) {
+	claimType string,
+	audience jwt.ClaimStrings) (collections.Set[string], error) {
 
 	path = normalizePath(path)
 
-	rules, err := re.getPermissionsFromExactPath(path, method, authUserClaims)
+	rules, err := re.getPermissionsFromExactPath(path, method, claimType, audience)
 
 	if err == nil {
 		return rules, nil
 	}
 
 	// try wildcard rules if no exact match rules found
-	return re.getPermissionsFromWildcardPath(method, authUserClaims.Type, authUserClaims.Audience, path)
+	return re.getPermissionsFromWildcardPath(method, claimType, audience, path)
 }
 
 func (re *RuleEngine) IsAccessAllowed(path string,
 	method MethodType,
-	token *users.AuthUserJWTClaims) error {
+	claimType string,
+	audience jwt.ClaimStrings,
+	user *users.User) error {
+
+	permissions := users.UserPermissions(user.AccessControl)
 
 	// Admin has access to everything so don't need to check permissions specifically.
-	if users.HasAdminPermission(token.Permissions) {
-		env.Debug().Msgf("access allowed for admin permissions %v", token.Permissions)
+	if users.HasAdminPermission(permissions) {
+		env.Debug().Msgf("access allowed for admin permissions %v", permissions)
 		return nil
 	}
 
-	matchingPermissions, err := re.GetRoutePermissions(path, method, token)
+	matchingPermissions, err := re.GetRoutePermissions(path, method, claimType, audience)
 	if err != nil {
 		return err
 	}
 
 	// route must contain at least one of the user's roles
-	userPermissions := matchingPermissions.Which(token.Permissions)
+	userPermissions := matchingPermissions.Which(permissions)
 	if len(userPermissions) == 0 {
 		return NewAccessRuleError("no matching roles")
 	}
