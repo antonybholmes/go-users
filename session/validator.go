@@ -36,8 +36,8 @@ type (
 
 		store *SessionStore
 
-		Claims *users.AuthUserJWTClaims
-		Page   *sysdb.RecordPage
+		Token *users.AuthUserJWTClaims
+		Page  *sysdb.RecordPage
 		//Timezone    *time.Location
 		ClientInfo *client.ClientInfo
 
@@ -53,10 +53,6 @@ type (
 	UUIDParam struct {
 		ID uuid.UUID `uri:"id,parser=encoding.TextUnmarshaler" binding:"required"`
 	}
-)
-
-const (
-	UserKey = "user"
 )
 
 func NewValidator(c *gin.Context) *Validator {
@@ -241,15 +237,15 @@ func (v *Validator) LoadTokenClaims() *Validator {
 		return v
 	}
 
-	if v.Claims == nil {
-		user, ok := v.c.Get(UserKey)
+	if v.Token == nil {
+		user, ok := v.c.Get(users.UserKey)
 
 		if !ok {
 			v.Err = errors.New("no user in context")
 			return v
 		}
 
-		v.Claims = user.(*users.AuthUserJWTClaims)
+		v.Token = user.(*users.AuthUserJWTClaims)
 
 	}
 
@@ -258,7 +254,7 @@ func (v *Validator) LoadTokenClaims() *Validator {
 
 // LoadAuthUser loads the authenticated user from the context set by the middleware.
 func (v *Validator) LoadAuthUser() *Validator {
-	user, ok := v.c.Get(UserKey)
+	user, ok := v.c.Get(users.UserKey)
 	if !ok {
 		v.Err = errors.New("no user in context")
 		return v
@@ -267,6 +263,18 @@ func (v *Validator) LoadAuthUser() *Validator {
 	v.User, ok = user.(*users.User)
 	if !ok {
 		v.Err = errors.New("invalid user in context")
+		return v
+	}
+
+	claims, ok := v.c.Get(users.TokenKey)
+	if !ok {
+		v.Err = errors.New("no token in context")
+		return v
+	}
+
+	v.Token, ok = claims.(*users.AuthUserJWTClaims)
+	if !ok {
+		v.Err = errors.New("invalid token in context")
 		return v
 	}
 
@@ -283,7 +291,7 @@ func (v *Validator) LoadAuthUserFromToken() *Validator {
 		return v
 	}
 
-	userID, err := uuid.Parse(v.Claims.Subject)
+	userID, err := uuid.Parse(v.Token.Subject)
 	if err != nil {
 		v.Err = err
 		return v
@@ -307,13 +315,13 @@ func (v *Validator) LoadBasicUserFromToken() *Validator {
 		return v
 	}
 
-	userId, err := uuid.Parse(v.Claims.Subject)
+	userId, err := uuid.Parse(v.Token.Subject)
 	if err != nil {
 		v.Err = err
 		return v
 	}
 
-	v.User = &users.User{ID: userId, Email: v.Claims.Email}
+	v.User = &users.User{ID: userId, Email: v.Token.Email}
 
 	return v
 }
@@ -323,7 +331,7 @@ func (v *Validator) CheckIsValidRefreshToken() *Validator {
 		return v
 	}
 
-	if v.Claims.Type != users.TokenTypeRefresh {
+	if v.Token.Type != users.TokenTypeRefresh {
 		v.Err = middleware.NewTokenError("no refresh token")
 		return v
 	}
@@ -337,7 +345,7 @@ func (v *Validator) CheckIsValidAccessToken() *Validator {
 		return v
 	}
 
-	if v.Claims.Type != users.TokenTypeAccess {
+	if v.Token.Type != users.TokenTypeAccess {
 		v.Err = middleware.NewTokenError("no access token")
 		return v
 	}

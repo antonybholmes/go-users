@@ -63,6 +63,9 @@ const (
 
 	LogoutReasonManual   = "manual"
 	LogoutReasonNewLogin = "new_login"
+
+	UserKey  = "user"
+	TokenKey = "token"
 )
 
 var (

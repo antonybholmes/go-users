@@ -37,17 +37,18 @@ func UserJWTMiddleware(claimsParser *UserJWTParser) gin.HandlerFunc {
 // Given a JWT in the request, this middleware extracts the user from the cache
 // based on the subject in the JWT and adds it to the context as "user". If the
 // user cannot be found, it aborts the request.
-func AuthUserFromJWTMiddleware(claimsParser *UserJWTParser) gin.HandlerFunc {
+func UserCacheJWTMiddleware(claimsParser *UserJWTParser) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 
-		_, user, err := AuthUserFromJWT(c, claimsParser)
+		claims, user, err := AuthUserFromJWT(c, claimsParser)
 		if err != nil {
 			return
 		}
 
 		// use pointer to token
-		c.Set("user", user)
+		c.Set(users.UserKey, user)
+		c.Set(users.TokenKey, claims)
 
 		// Continue processing the request
 		c.Next()
@@ -96,35 +97,35 @@ func JWTIsSpecificTokenTypeMiddleware(tokenType users.TokenType,
 
 }
 
-func JWTIsAdminMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *users.AuthUserJWTClaims) {
+// func JWTIsAdminMiddleware() gin.HandlerFunc {
+// 	return func(c *gin.Context) {
+// 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *users.AuthUserJWTClaims) {
 
-			if !users.HasAdminPermission(claims.Permissions) {
-				web.ForbiddenResp(c, users.ErrUserIsNotAdmin)
-				c.Abort()
-				return
-			}
+// 			if !users.HasAdminPermission(claims.Permissions) {
+// 				web.ForbiddenResp(c, users.ErrUserIsNotAdmin)
+// 				c.Abort()
+// 				return
+// 			}
 
-			c.Next()
-		})
-	}
-}
+// 			c.Next()
+// 		})
+// 	}
+// }
 
-func JWTCanSigninMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *users.AuthUserJWTClaims) {
+// func JWTCanSigninMiddleware() gin.HandlerFunc {
+// 	return func(c *gin.Context) {
+// 		checkJWTUserExistsMiddleware(c, func(c *gin.Context, claims *users.AuthUserJWTClaims) {
 
-			if !users.HasWebLoginPermission(claims.Permissions) {
-				web.ForbiddenResp(c, users.ErrUserCannotLogin)
-				c.Abort()
-				return
-			}
+// 			if !users.HasWebLoginPermission(claims.Permissions) {
+// 				web.ForbiddenResp(c, users.ErrUserCannotLogin)
+// 				c.Abort()
+// 				return
+// 			}
 
-			c.Next()
-		})
-	}
-}
+// 			c.Next()
+// 		})
+// 	}
+// }
 
 // Gets the JWT user claims from the context. Microservices
 // should expect to find the JWT claims in the user slot.
@@ -140,23 +141,23 @@ func GetJWTUserFromContext(c *gin.Context) (*users.AuthUserJWTClaims, error) {
 }
 
 // Enforces that there is a JWT user with permissions and calls the supplied route function with it
-func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, user *users.AuthUserJWTClaims, isAdmin bool)) {
-	user, err := GetJWTUserFromContext(c)
+// func JWTUserWithPermissionsRoute(c *gin.Context, r func(c *gin.Context, user *users.AuthUserJWTClaims, isAdmin bool)) {
+// 	user, err := GetJWTUserFromContext(c)
 
-	if err != nil {
-		c.Error(err)
-		c.Abort()
-		return
-	}
+// 	if err != nil {
+// 		c.Error(err)
+// 		c.Abort()
+// 		return
+// 	}
 
-	if len(user.Permissions) == 0 {
-		web.ForbiddenResp(c, users.ErrInvalidPermissions)
-		c.Abort()
-		return
-	}
+// 	if len(user.Permissions) == 0 {
+// 		web.ForbiddenResp(c, users.ErrInvalidPermissions)
+// 		c.Abort()
+// 		return
+// 	}
 
-	r(c, user, users.HasAdminPermission(user.Permissions))
-}
+// 	r(c, user, users.HasAdminPermission(user.Permissions))
+// }
 
 func GetUser(c *gin.Context) (*users.User, error) {
 	v, exists := c.Get("user")

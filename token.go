@@ -30,14 +30,15 @@ type (
 
 	AuthUserJWTClaims struct {
 		jwt.RegisteredClaims
-		Email              *webforms.EmailAddress `json:"email,omitempty"`
-		Data               string                 `json:"dat,omitempty"`
-		OneTimePasscode    string                 `json:"otp,omitempty"`
-		Url                string                 `json:"url,omitempty"`
-		Type               string                 `json:"typ"`
-		Scope              []string               `json:"sco,omitempty"`
-		Permissions        []string               `json:"per,omitempty"`
-		PermissionsVersion int                    `json:"pev,omitempty"`
+		Name  string                 `json:"name,omitempty"`
+		Email *webforms.EmailAddress `json:"email,omitempty"`
+		//Data            string `json:"dat,omitempty"`
+		OneTimePasscode string `json:"otp,omitempty"`
+		Url             string `json:"url,omitempty"`
+		Type            string `json:"typ"`
+		//Scope              []string               `json:"sco,omitempty"`
+		//Permissions        []string               `json:"per,omitempty"`
+		//PermissionsVersion int                    `json:"pev,omitempty"`
 	}
 
 	Auth0TokenClaims struct {
@@ -141,8 +142,9 @@ func NewTokenCreator(tokenSigner TokenSigner,
 }
 
 func (tc *TokenCreator) defaultClaimsWithTTL(sub uuid.UUID,
+	audience jwt.ClaimStrings,
 	ttl time.Duration) jwt.RegisteredClaims {
-	return tc.claimsWithTTL(sub, tc.issuer, tc.audience, ttl)
+	return tc.claimsWithTTL(sub, tc.issuer, audience, ttl)
 }
 
 func (tc *TokenCreator) claimsWithTTL(sub uuid.UUID,
@@ -182,26 +184,25 @@ func (tc *TokenCreator) RefreshToken(c *gin.Context,
 
 func (tc *TokenCreator) AccessToken(c *gin.Context,
 	userID uuid.UUID,
-	email *webforms.EmailAddress,
+	//email *webforms.EmailAddress,
 	ac *AccessControl,
 	audience jwt.ClaimStrings) (string, error) {
-	permissions := UserPermissions(ac)
+	//permissions := UserPermissions(ac)
 
-	return tc.AccessTokenUsingPermissions(c, userID, email, audience, permissions)
+	return tc.AccessTokenUsingPermissions(c, userID, audience)
 }
 
 // If we are creating a new access token using the permissions of the current
 // token
 func (tc *TokenCreator) AccessTokenUsingPermissions(c *gin.Context,
 	userID uuid.UUID,
-	email *webforms.EmailAddress,
-	audience jwt.ClaimStrings,
-	permissions []string) (string, error) {
+	//email *webforms.EmailAddress,
+	audience jwt.ClaimStrings) (string, error) {
 	claims := AuthUserJWTClaims{
-		Email:            email,
-		Type:             TokenTypeAccess,
-		Permissions:      permissions,
-		RegisteredClaims: tc.defaultClaimsWithTTL(userID, tc.accessTokenTTL)}
+		//Email:            email,
+		Type: TokenTypeAccess,
+		//Permissions:      permissions,
+		RegisteredClaims: tc.defaultClaimsWithTTL(userID, audience, tc.accessTokenTTL)}
 
 	return tc.tokenSigner.Sign(claims)
 }
@@ -211,12 +212,12 @@ func (tc *TokenCreator) UpdateToken(c *gin.Context,
 	ac *AccessControl,
 	audience jwt.ClaimStrings) (string, error) {
 
-	permissions := UserPermissions(ac)
+	//permissions := UserPermissions(ac)
 
 	claims := AuthUserJWTClaims{
-		Type:             TokenTypeUpdate,
-		Permissions:      permissions,
-		RegisteredClaims: tc.defaultClaimsWithTTL(userID, auth.Ttl1Min)}
+		Type: TokenTypeUpdate,
+		//Permissions:      permissions,
+		RegisteredClaims: tc.defaultClaimsWithTTL(userID, audience, auth.Ttl1Min)}
 
 	return tc.tokenSigner.Sign(claims)
 }
@@ -226,10 +227,10 @@ func (tc *TokenCreator) MakeVerifyEmailToken(c *gin.Context,
 	audience jwt.ClaimStrings,
 	visitUrl string) (string, error) {
 	claims := AuthUserJWTClaims{
-		Data:             authUser.Name,
+		Name:             authUser.Name,
 		Type:             TokenTypeVerifyEmail,
 		Url:              visitUrl,
-		RegisteredClaims: tc.defaultClaimsWithTTL(authUser.ID, tc.shortTTL),
+		RegisteredClaims: tc.defaultClaimsWithTTL(authUser.ID, audience, tc.shortTTL),
 	}
 
 	return tc.tokenSigner.Sign(claims)
@@ -239,23 +240,22 @@ func (tc *TokenCreator) MakeResetPasswordToken(c *gin.Context,
 	user *User,
 	audience jwt.ClaimStrings) (string, error) {
 	claims := AuthUserJWTClaims{
-		Data:             user.Name,
+		Name:             user.Name,
 		Type:             TokenTypeResetPassword,
 		OneTimePasscode:  CreateOTP(user),
-		RegisteredClaims: tc.defaultClaimsWithTTL(user.ID, tc.otpTokenTTL)}
+		RegisteredClaims: tc.defaultClaimsWithTTL(user.ID, audience, tc.otpTokenTTL)}
 
 	return tc.tokenSigner.Sign(claims)
 }
 
 func (tc *TokenCreator) MakeResetEmailToken(c *gin.Context,
 	user *User,
-	audience jwt.ClaimStrings,
-	email *webforms.EmailAddress) (string, error) {
+	audience jwt.ClaimStrings) (string, error) {
 	claims := AuthUserJWTClaims{
-		Data:             email.Address,
+		Email:            user.Email,
 		Type:             TokenTypeChangeEmail,
 		OneTimePasscode:  CreateOTP(user),
-		RegisteredClaims: tc.defaultClaimsWithTTL(user.ID, tc.otpTokenTTL)}
+		RegisteredClaims: tc.defaultClaimsWithTTL(user.ID, audience, tc.otpTokenTTL)}
 
 	return tc.tokenSigner.Sign(claims)
 }
@@ -275,7 +275,7 @@ func (tc *TokenCreator) MakePasswordlessToken(c *gin.Context,
 		// account page because then they have to click on the page they want again
 		// which is annoying UI.
 		Url:              redirectUrl,
-		RegisteredClaims: tc.defaultClaimsWithTTL(userID, tc.shortTTL),
+		RegisteredClaims: tc.defaultClaimsWithTTL(userID, audience, tc.shortTTL),
 	}
 
 	return tc.tokenSigner.Sign(claims)
@@ -288,7 +288,7 @@ func (tc *TokenCreator) OTPToken(c *gin.Context,
 	claims := AuthUserJWTClaims{
 		Type:             tokenType,
 		OneTimePasscode:  CreateOTP(user),
-		RegisteredClaims: tc.defaultClaimsWithTTL(user.ID, tc.shortTTL),
+		RegisteredClaims: tc.defaultClaimsWithTTL(user.ID, audience, tc.shortTTL),
 	}
 
 	return tc.tokenSigner.Sign(claims)
@@ -309,7 +309,7 @@ func (tc *TokenCreator) BasicToken(c *gin.Context,
 	ttl time.Duration) (string, error) {
 	claims := AuthUserJWTClaims{
 		Type:             tokenType,
-		RegisteredClaims: tc.defaultClaimsWithTTL(userID, ttl),
+		RegisteredClaims: tc.defaultClaimsWithTTL(userID, audience, ttl),
 	}
 
 	return tc.tokenSigner.Sign(claims)
@@ -368,12 +368,12 @@ func (tc *ES384TokenSigner) Sign(claims jwt.Claims) (string, error) {
 
 // Convert user claims to a basic AuthUser instance.
 // This is for instances where we don't need a db lookup
-func BasicUserFromJWTUser(claims *AuthUserJWTClaims) (*User, error) {
-	id, err := uuid.Parse(claims.Subject)
+// func BasicUserFromJWTUser(claims *AuthUserJWTClaims) (*User, error) {
+// 	id, err := uuid.Parse(claims.Subject)
 
-	if err != nil {
-		return nil, err
-	}
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	return NewBasicUser(id, claims.Email), nil
-}
+// 	return NewBasicUser(id, claims.Email), nil
+// }
