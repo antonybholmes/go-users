@@ -18,8 +18,8 @@ import (
 
 type (
 	JwtInfo struct {
-		Type      string    `json:"type"`
 		ExpiresAt time.Time `json:"expires"`
+		Type      string    `json:"type"`
 		UserID    uuid.UUID `json:"userId"`
 	}
 
@@ -34,17 +34,14 @@ type (
 	User struct {
 		EmailVerifiedAt *time.Time             `json:"-"`
 		Email           *webforms.EmailAddress `json:"email,omitempty"`
-		Logins          []*client.ClientInfo   `json:"logins,omitempty"`
 		PictureUrl      *web.CustomURL         `json:"pictureUrl,omitempty"`
+		AccessControl   *AccessControl         `json:"access,omitempty"`
 		HashedPassword  string                 `json:"-"`
+		Logins          []*client.ClientInfo   `json:"logins,omitempty"`
+		Providers       []*AuthProvider        `json:"providers,omitempty,omitzero"`
+		ApiKeys         []uuid.UUID            `json:"apiKeys,omitempty,omitzero"`
 		sysdb.UUIDEntity
-		AccessControl *AccessControl `json:"access,omitempty"`
-		//Groups      []*RBACGroup      `json:"groups,omitempty,omitzero"`
-		//Roles       []*RBACRole       `json:"roles,omitempty,omitzero"`
-		//Permissions []*RBACPermission `json:"permissions,omitempty,omitzero"`
-		Providers []*AuthProvider `json:"providers,omitempty,omitzero"`
-		ApiKeys   []uuid.UUID     `json:"apiKeys,omitempty,omitzero"`
-		IsLocked  bool            `json:"isLocked,omitempty"`
+		IsLocked bool `json:"isLocked,omitempty"`
 	}
 )
 

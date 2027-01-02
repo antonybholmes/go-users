@@ -15,13 +15,13 @@ type (
 	RBACPermission RBACEntity
 
 	RBACRole struct {
-		RBACEntity
 		Permissions []*RBACPermission `json:"permissions,omitempty,omitzero"`
+		RBACEntity
 	}
 
 	RBACGroup struct {
-		RBACEntity
 		Roles []*RBACRole `json:"roles,omitempty,omitzero"`
+		RBACEntity
 	}
 
 	AccessControl struct {
